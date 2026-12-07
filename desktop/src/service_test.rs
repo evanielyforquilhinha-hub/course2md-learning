@@ -99,6 +99,9 @@ pub fn test_service_blocking(
     vault: &dyn CredentialVault,
     cancelled: &AtomicBool,
 ) -> ServiceTestEvidence {
+    if config.protocol == ServiceProtocol::WorkbuddyCli {
+        return test_workbuddy(config, kind, cancelled);
+    }
     if config.protocol == ServiceProtocol::CodexResponses {
         test_codex(config, kind, cancelled)
     } else {
@@ -146,6 +149,49 @@ pub fn test_services_blocking(
 
 fn passed_message(kind: TestKind) -> String {
     course2md::tr!("{}测试通过", kind.label())
+}
+
+fn test_workbuddy(
+    config: &ServiceConfiguration,
+    kind: TestKind,
+    cancelled: &AtomicBool,
+) -> ServiceTestEvidence {
+    let mut evidence = match new_evidence(config, kind, cancelled) {
+        Ok(e) => e,
+        Err(e) => return e,
+    };
+    if kind == TestKind::Speech {
+        return evidence;
+    }
+    let (_, body) = request_body(config, kind);
+    let body: Value = serde_json::from_slice(&body).expect("built-in test JSON");
+    let result = course2md::workbuddy::request(
+        &config.model,
+        body["messages"].as_array().expect("test messages"),
+        cancelled,
+    );
+    match result {
+        Ok(response) => {
+            let text = response["choices"][0]["message"]["content"]
+                .as_str()
+                .unwrap_or_default();
+            match verify_sample(kind, text) {
+                Ok(()) => {
+                    evidence.outcome = TestOutcome::Passed;
+                    evidence.message = passed_message(kind);
+                }
+                Err((outcome, detail)) => {
+                    evidence.outcome = outcome;
+                    evidence.message = detail;
+                }
+            }
+        }
+        Err(error) => {
+            evidence.outcome = TestOutcome::OutcomeUnknown;
+            evidence.message = error.to_string();
+        }
+    }
+    evidence
 }
 
 /// Unsent evidence for this check; `None` when cancellation already stops it.

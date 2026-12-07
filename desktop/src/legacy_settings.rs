@@ -138,6 +138,9 @@ fn try_import(
         })?;
         if !config.llm.model.trim().is_empty() || config.llm.enabled || config.llm.summarize {
             let (protocol, address) = match config.llm.provider {
+                course2md::llm::LlmProvider::WorkbuddyCli => {
+                    (ServiceProtocol::WorkbuddyCli, course2md::workbuddy::ADDRESS)
+                }
                 course2md::llm::LlmProvider::OpenAiCompatible => {
                     (ServiceProtocol::AiChat, config.llm.base_url.as_str())
                 }

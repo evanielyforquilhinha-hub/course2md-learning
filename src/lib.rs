@@ -29,6 +29,7 @@ pub mod subtitle;
 pub mod summarize;
 pub mod timeline;
 pub mod wizard;
+pub mod workbuddy;
 pub mod ytdlp;
 
 /// 操作系统随机源生成的 URL-safe base64 串（会话令牌、PKCE 参数）。

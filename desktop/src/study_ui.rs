@@ -322,6 +322,14 @@ fn generate(
     use zeroize::Zeroize as _;
     settings.api_key.zeroize();
     let mut child = command.spawn()?;
+    let _process_tree = match course2md::workbuddy::own_process(&child) {
+        Ok(tree) => tree,
+        Err(error) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(error);
+        }
+    };
     let written = child
         .stdin
         .take()

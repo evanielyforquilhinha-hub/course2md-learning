@@ -16,6 +16,10 @@ Python 3.11+、Node.js（建议 18+），公式排版资源 KaTeX 已随源码�
 工具，并经标准输入传入本次配置；`COURSE2MD_BIN` 指向配套转换引擎。
 `--native-ai-stdin` 不从示例配置替换本次所选模型。
 
+支持 WorkBuddy 本机 CLI 通道：先在桌面程序保存 WorkBuddy 服务，再为
+本次课程选择它。无需把 WorkBuddy 登录信息放入工具配置，具体步骤见
+[WorkBuddy 配置](../../docs/WORKBUDDY.md)。
+
 离线测试（使用合成材料及模拟 AI 响应，不发送付费模型请求）：
 
 ```powershell

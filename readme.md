@@ -103,6 +103,10 @@ https://github.com/evanielyforquilhinha-hub/course2md-learning
 选择本次使用的服务和模型。API Key 是服务商给你的访问凭证，可以把它
 理解成“调用模型的钥匙”，不要分享给别人。
 
+**已经在用 WorkBuddy？** 可以通过本机 CLI 使用已登录账号，无需再填
+API Key。先安装并登录 WorkBuddy，再在服务设置中选择它；模型从当前
+候选列表中选择，是否可用以测试和账号权限为准。[查看配置步骤](docs/WORKBUDDY.md)。
+
 ### 3. 开始转换，完成后打开笔记
 
 确认选项后点击“开始转换”，在任务里查看进度。普通笔记生成后即可
@@ -124,8 +128,8 @@ https://github.com/evanielyforquilhinha-hub/course2md-learning
 
 - **AI 是可选的。** 不开启文字校对、摘要和学习讲义，也能通过字幕或
   语音识别生成普通笔记。语音识别方式需要单独选择。
-- **费用看你选的服务。** 软件可连接 OpenAI 兼容 API、本地 Ollama 和
-  现有的 Codex 订阅通道；可用模型、额度与费用以对应服务为准。
+- **费用看你选的服务。** 软件可连接 OpenAI 兼容 API、本地 Ollama、
+  Codex 订阅通道和 WorkBuddy 本机 CLI；可用模型、额度与费用以对应服务为准。
 - **公式也需要核对。** 学习讲义支持公式排版，但识别和 AI 都可能出错，
   重要符号、题目条件和推导请对照原图检查。
 - **公开仓库不放私人资料。** 本仓库不包含个人课程、笔记、账号凭据
@@ -137,6 +141,7 @@ https://github.com/evanielyforquilhinha-hub/course2md-learning
 - [开发、启动与测试](docs/DEVELOPMENT.md)：从源码构建程序的完整步骤。
 - [仓库目录说明](docs/REPOSITORY_GUIDE.md)：每个文件夹放什么，哪些资料不该提交。
 - [讲义工具说明](03_工具/学习讲义生成器/README.md)：教学模板、公式排版和测试。
+- [WorkBuddy 配置](docs/WORKBUDDY.md)：使用本机登录账号，处理截图和字幕。
 
 感谢原项目 [mizorewww/course2md](https://github.com/mizorewww/course2md)。
 原版说明保留在 [README.upstream.md](README.upstream.md)，其中的安装包

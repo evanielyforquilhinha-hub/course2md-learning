@@ -276,6 +276,7 @@ def service_identity(settings):
     if provider=='open-ai-compatible':provider='openai-compatible'
     endpoint=llm.get('base_url','').strip().rstrip('/')
     if provider=='codex':endpoint='https://chatgpt.com/backend-api/codex'
+    if provider=='workbuddy-cli':return {'provider':provider,'endpoint':'workbuddy-cli','model':llm.get('model','')}
     if endpoint:
         try:
             parsed=urlsplit(endpoint)
@@ -302,7 +303,7 @@ def read_native_payload(stream,require_model=True):
         if prompt is not None and (not isinstance(prompt,str) or not prompt.strip()):
             raise ValueError('自定义提示词必须是非空文本')
         config=config['settings']
-    if not isinstance(config,dict) or config.get('provider','openai-compatible') not in ('openai-compatible','open-ai-compatible','ollama','codex'):
+    if not isinstance(config,dict) or config.get('provider','openai-compatible') not in ('openai-compatible','open-ai-compatible','ollama','codex','workbuddy-cli'):
         raise ValueError('原生AI服务类型无效')
     for field in ('model','base_url','api_key'):
         if field in config and not isinstance(config[field],str):raise ValueError('原生AI设置字段无效')
@@ -495,7 +496,7 @@ def describe(settings,course=None):
     prompt=selected_prompt(settings)
     return {'model':llm.get('model',''),'provider':llm.get('provider','openai-compatible'),'base_url':llm.get('base_url',''),
             'api_key_present':bool(llm.get('api_key')),
-            'auth_configured':bool(llm.get('enabled')) if llm.get('provider')=='codex' else bool(llm.get('api_key')) or llm.get('provider')=='ollama',
+            'auth_configured':bool(llm.get('enabled')) if llm.get('provider') in ('codex','workbuddy-cli') else bool(llm.get('api_key')) or llm.get('provider')=='ollama',
             'unit_count':len(load_course(course.resolve())) if course else 0,
             'outputs_root':settings.get('outputs_root',str(BASE/'outputs')),
             'prompt_sha256':hashlib.sha256(prompt.encode()).hexdigest(),

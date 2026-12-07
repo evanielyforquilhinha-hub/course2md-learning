@@ -1450,7 +1450,7 @@ impl Desktop {
             ),
         );
         let codex = draft.protocol == preferences::ServiceProtocol::CodexResponses;
-        if !codex {
+        if !codex && draft.protocol != preferences::ServiceProtocol::WorkbuddyCli {
             body = body.child(self.setup_input_row(
                 purpose,
                 FormField::Address,

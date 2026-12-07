@@ -97,6 +97,9 @@ impl RequestKey {
 
 fn models_endpoint(address: &str, protocol: ServiceProtocol) -> Result<String, Error> {
     let endpoint = normalize_endpoint(address, protocol).map_err(|_| Error::InvalidAddress)?;
+    if protocol == ServiceProtocol::WorkbuddyCli {
+        return Ok(endpoint);
+    }
     let mut url = url::Url::parse(&endpoint).map_err(|_| Error::InvalidAddress)?;
     let base = url
         .path()
@@ -255,6 +258,13 @@ pub async fn discover(
 ) -> Result<Vec<String>, Error> {
     let deadline = Instant::now() + DISCOVERY_TIMEOUT;
     let work = crate::spawn_blocking_io(move || {
+        if request.key.protocol == ServiceProtocol::WorkbuddyCli {
+            if request.cancelled.load(Ordering::Acquire) {
+                return Err(Error::Cancelled);
+            }
+            return course2md::workbuddy::models(&request.cancelled)
+                .map_err(|e| Error::Custom(e.to_string()));
+        }
         run_discovery(
             request,
             vault.as_ref(),

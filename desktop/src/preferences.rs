@@ -312,22 +312,26 @@ pub enum ServiceProtocol {
     OllamaChat,
     /// OpenAI Codex 订阅登录（ChatGPT 后端 Responses API；凭据由 CLI 令牌文件持有）
     CodexResponses,
+    WorkbuddyCli,
 }
 
 impl ServiceProtocol {
     pub fn purpose(self) -> ServicePurpose {
         match self {
             Self::SpeechTranscriptions | Self::SpeechChat => ServicePurpose::Speech,
-            Self::AiChat | Self::OllamaChat | Self::CodexResponses => ServicePurpose::Ai,
+            Self::AiChat | Self::OllamaChat | Self::CodexResponses | Self::WorkbuddyCli => {
+                ServicePurpose::Ai
+            }
         }
     }
 
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::SpeechTranscriptions,
         Self::SpeechChat,
         Self::AiChat,
         Self::OllamaChat,
         Self::CodexResponses,
+        Self::WorkbuddyCli,
     ];
 
     /// Stable choice id: the saved (serde) name.
@@ -338,6 +342,7 @@ impl ServiceProtocol {
             Self::AiChat => "ai_chat",
             Self::OllamaChat => "ollama_chat",
             Self::CodexResponses => "codex_responses",
+            Self::WorkbuddyCli => "workbuddy_cli",
         }
     }
     pub fn from_id(id: &str) -> Option<Self> {
@@ -355,12 +360,16 @@ impl ServiceProtocol {
             Self::SpeechTranscriptions => "/audio/transcriptions",
             Self::SpeechChat | Self::AiChat | Self::OllamaChat => "/chat/completions",
             Self::CodexResponses => "/responses",
+            Self::WorkbuddyCli => "",
         }
     }
 
     /// 无需 API Key 的服务类型：Ollama 本地服务不鉴权，Codex 由 CLI 令牌文件鉴权。
     pub fn keyless(self) -> bool {
-        matches!(self, Self::OllamaChat | Self::CodexResponses)
+        matches!(
+            self,
+            Self::OllamaChat | Self::CodexResponses | Self::WorkbuddyCli
+        )
     }
 
     /// The service type's choice label, shared by the editor and setup.
@@ -371,6 +380,7 @@ impl ServiceProtocol {
             Self::AiChat => course2md::tr!("OpenAI 兼容服务"),
             Self::OllamaChat => course2md::tr!("Ollama 本地服务"),
             Self::CodexResponses => course2md::tr!("ChatGPT 订阅（Codex 通道）"),
+            Self::WorkbuddyCli => "WorkBuddy",
         }
     }
 
@@ -379,6 +389,7 @@ impl ServiceProtocol {
         match self {
             Self::OllamaChat => course2md::llm::LlmProvider::Ollama,
             Self::CodexResponses => course2md::llm::LlmProvider::Codex,
+            Self::WorkbuddyCli => course2md::llm::LlmProvider::WorkbuddyCli,
             _ => course2md::llm::LlmProvider::OpenAiCompatible,
         }
     }
@@ -395,6 +406,9 @@ pub const OLLAMA_DEFAULT_ADDRESS: &str = "http://localhost:11434";
 
 /// 地址在其协议下归一化后的展示主机名——空服务名称的自动取值来源。
 pub fn service_host(address: &str, protocol: ServiceProtocol) -> Option<String> {
+    if protocol == ServiceProtocol::WorkbuddyCli {
+        return Some("WorkBuddy".into());
+    }
     let endpoint = normalize_endpoint(address, protocol).ok()?;
     url::Url::parse(&endpoint)
         .ok()?
@@ -507,10 +521,7 @@ impl ServiceDraft {
             );
         }
         let endpoint = normalize_endpoint(&self.address, self.protocol)?;
-        let host = url::Url::parse(&endpoint)?
-            .host_str()
-            .unwrap_or_default()
-            .to_owned();
+        let host = service_host(&self.address, self.protocol).unwrap_or_default();
         // 无密钥协议（Ollama 本地、Codex 登录态）不持有任何凭据
         let authentication = if self.protocol.keyless() {
             Authentication::None
@@ -562,6 +573,9 @@ pub struct ServiceConfiguration {
 
 impl ServiceConfiguration {
     pub fn host(&self) -> String {
+        if self.protocol == ServiceProtocol::WorkbuddyCli {
+            return "WorkBuddy".into();
+        }
         url::Url::parse(&self.endpoint)
             .ok()
             .and_then(|url| url.host_str().map(str::to_owned))
@@ -2115,6 +2129,13 @@ fn clear_service_fields(config: &mut ConfigFile) {
 /// endpoint is an error, never silently changed to another protocol. URL credentials,
 /// query-string tokens and fragments are rejected before they can enter normal files/logs.
 pub fn normalize_endpoint(address: &str, protocol: ServiceProtocol) -> Result<String> {
+    if protocol == ServiceProtocol::WorkbuddyCli {
+        ensure!(
+            address.trim().is_empty() || address.trim() == course2md::workbuddy::ADDRESS,
+            "WorkBuddy uses its local CLI, not an HTTP endpoint"
+        );
+        return Ok(course2md::workbuddy::ADDRESS.into());
+    }
     let mut url = url::Url::parse(address.trim())
         .map_err(|_| anyhow!(course2md::tr!("请输入包含 http:// 或 https:// 的服务地址")))?;
     if !matches!(url.scheme(), "http" | "https") || url.host_str().is_none() {
@@ -2159,6 +2180,18 @@ pub fn normalize_endpoint(address: &str, protocol: ServiceProtocol) -> Result<St
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn workbuddy_service_is_keyless_and_never_needs_an_http_url() {
+        let protocol: ServiceProtocol = serde_json::from_str("\"workbuddy_cli\"").unwrap();
+        let mut draft = ServiceDraft::new(ServicePurpose::Ai);
+        draft.protocol = protocol;
+        draft.model = "glm-5v-turbo".into();
+        let config = draft.configuration().unwrap();
+        assert_eq!(config.endpoint, "workbuddy://local");
+        assert_eq!(config.authentication, Authentication::None);
+        assert!(config.credential.is_none());
+    }
 
     fn resolve_for_execution(
         store: &Store,

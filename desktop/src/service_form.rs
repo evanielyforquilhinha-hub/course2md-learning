@@ -20,6 +20,9 @@ pub(crate) fn ai_service_billing_hint(protocol: ServiceProtocol) -> &'static str
             "使用 ChatGPT 订阅的 Codex 通道，与 Work / Codex 共用额度；不使用普通 ChatGPT 对话额度。"
         ),
         ServiceProtocol::OllamaChat => course2md::tr!("使用本地 Ollama；不产生云端 API 费用。"),
+        ServiceProtocol::WorkbuddyCli => course2md::tr!(
+            "使用本机 WorkBuddy 登录账号的额度；请先登录 WorkBuddy。模型列表为 CLI 候选，实际权限以测试为准。"
+        ),
         _ => course2md::tr!("API 服务由服务商单独计费；额度与价格以服务商控制台为准。"),
     }
 }
@@ -120,6 +123,7 @@ impl ProtocolDrafts {
             next.address = match protocol {
                 ServiceProtocol::CodexResponses => preferences::CODEX_ADDRESS,
                 ServiceProtocol::OllamaChat => preferences::OLLAMA_DEFAULT_ADDRESS,
+                ServiceProtocol::WorkbuddyCli => course2md::workbuddy::ADDRESS,
                 _ => "",
             }
             .into();
@@ -320,6 +324,7 @@ pub(crate) fn protocol_icon(protocol: ServiceProtocol) -> Icon {
         ServiceProtocol::AiChat => icons::cloud(),
         ServiceProtocol::OllamaChat => icons::server(),
         ServiceProtocol::CodexResponses => icons::sparkles(),
+        ServiceProtocol::WorkbuddyCli => icons::sparkles(),
     }
 }
 

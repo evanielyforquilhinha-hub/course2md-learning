@@ -10,6 +10,17 @@ import sys
 
 
 class StudyTests(unittest.TestCase):
+    def test_workbuddy_native_provider_preserves_route_and_accepts_its_model(self):
+        config, prompt = self.s.read_native_payload(io.StringIO(json.dumps({
+            'settings':{'provider':'workbuddy-cli','model':'glm-5v-turbo','enabled':True},
+            'prompt':'按图逐步讲解'
+        })))
+        self.assertEqual(config['provider'],'workbuddy-cli')
+        self.assertEqual(prompt,'按图逐步讲解')
+        info=self.s.describe({'native_llm':config})
+        self.assertTrue(info['auth_configured'])
+        self.assertEqual(self.s.service_identity({'native_llm':config})['endpoint'],'workbuddy-cli')
+
     def test_progress_file_tracks_actual_generation_review_and_rendering(self):
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);course=root/'course';course.mkdir();(course/'frame.png').write_bytes(b'image')

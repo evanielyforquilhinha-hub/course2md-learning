@@ -36,6 +36,7 @@ pub enum LlmProvider {
     Ollama,
     /// OpenAI Codex 订阅登录（ChatGPT 后端 Responses API）
     Codex,
+    WorkbuddyCli,
 }
 
 impl LlmProvider {
@@ -44,6 +45,7 @@ impl LlmProvider {
             Self::OpenAiCompatible => "openai-compatible",
             Self::Ollama => "ollama",
             Self::Codex => "codex",
+            Self::WorkbuddyCli => "workbuddy-cli",
         }
     }
 }
@@ -122,6 +124,15 @@ pub fn endpoint(base_url: &str) -> String {
 
 /// 校验配置可直接使用。
 pub fn validate(s: &LlmSettings) -> Result<()> {
+    if s.provider == LlmProvider::WorkbuddyCli {
+        anyhow::ensure!(
+            !s.model.trim().is_empty()
+                && s.api_key.is_empty()
+                && (s.base_url.is_empty() || s.base_url == crate::workbuddy::ADDRESS),
+            "WorkBuddy CLI requires a model and its own login, without an API key or HTTP endpoint"
+        );
+        return Ok(());
+    }
     if s.provider != LlmProvider::Codex && s.base_url.trim().is_empty() {
         bail!(crate::tr!(
             "未设置 AI 服务地址 / AI service URL is not set. Run: course2md llm setup"
@@ -136,6 +147,28 @@ pub fn validate(s: &LlmSettings) -> Result<()> {
         crate::config::ensure_http_url(&s.base_url)?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod workbuddy_contract_tests {
+    use super::*;
+
+    #[test]
+    fn workbuddy_configuration_uses_cli_without_a_web_endpoint_or_key() {
+        let s: LlmSettings = serde_json::from_value(serde_json::json!({
+            "provider":"workbuddy-cli", "model":"glm-5v-turbo", "enabled":true
+        }))
+        .expect("WorkBuddy provider must be accepted");
+        assert!(validate(&s).is_ok());
+        let invalid = LlmSettings {
+            base_url: "https://example.test".into(),
+            ..s
+        };
+        assert!(
+            validate(&invalid).is_err(),
+            "CLI route must not become an HTTP route"
+        );
+    }
 }
 
 /// LLM 校对默认并发数（chunk 间相互独立；可经 [llm] concurrency 调整）。
@@ -194,7 +227,9 @@ fn read_ai_request(reader: impl std::io::Read) -> Result<AiRequest> {
             && !request.settings.model.chars().any(char::is_control),
         invalid()
     );
-    if request.settings.provider != LlmProvider::Codex {
+    if request.settings.provider == LlmProvider::WorkbuddyCli {
+        // The supported child process owns its login and transport.
+    } else if request.settings.provider != LlmProvider::Codex {
         let url =
             crate::config::ensure_http_url(&request.settings.base_url).map_err(|_| invalid())?;
         anyhow::ensure!(
@@ -287,6 +322,13 @@ fn read_ai_request(reader: impl std::io::Read) -> Result<AiRequest> {
 pub fn ai_request(reader: impl std::io::Read) -> Result<serde_json::Value> {
     let request = read_ai_request(reader)?;
     let s = &request.settings;
+    if s.provider == LlmProvider::WorkbuddyCli {
+        return crate::workbuddy::request(
+            &s.model,
+            &request.messages,
+            &std::sync::atomic::AtomicBool::new(false),
+        );
+    }
     let body = crate::provider::conversation_body(s, &request.messages, request.max_tokens)?;
     let mut response = request_chat_once(&chat_agent(), s, &body, Purpose::Summary, "teaching", &|_| Ok(()))
         .map_err(|failure| {
@@ -411,7 +453,11 @@ pub fn polish_sections_report(
     let queue = std::sync::Mutex::new(chunks.into_iter());
     run_pool(
         &queue,
-        s.concurrency.clamp(1, MAX_CONCURRENCY),
+        if s.provider == LlmProvider::WorkbuddyCli {
+            1
+        } else {
+            s.concurrency.clamp(1, MAX_CONCURRENCY)
+        },
         &succeeded,
         &pb,
         &|(image_path, mut chunk)| {
@@ -827,6 +873,40 @@ fn request_chat_once(
     description: &str,
     validate: &dyn Fn(&str) -> Result<()>,
 ) -> std::result::Result<serde_json::Value, crate::dispatch::Failure> {
+    if s.provider == LlmProvider::WorkbuddyCli {
+        let messages = body["messages"]
+            .as_array()
+            .ok_or_else(|| crate::dispatch::Failure::local("Missing messages"))?;
+        return crate::dispatch::json_request_described(
+            "llm",
+            purpose.ledger_name(),
+            description,
+            crate::workbuddy::ADDRESS,
+            body,
+            || {
+                let response = crate::workbuddy::request(
+                    &s.model,
+                    messages,
+                    &std::sync::atomic::AtomicBool::new(false),
+                )
+                .map_err(|e| crate::dispatch::NetworkFailure {
+                    message: e.to_string(),
+                    definitely_unsent: false,
+                })?;
+                Ok(crate::dispatch::HttpResponse {
+                    status: 200,
+                    body: serde_json::to_vec(&response).unwrap_or_default(),
+                })
+            },
+            |response| {
+                validate(
+                    response["choices"][0]["message"]["content"]
+                        .as_str()
+                        .unwrap_or_default(),
+                )
+            },
+        );
+    }
     let url = crate::provider::endpoint(s);
     let headers = crate::provider::auth_headers(s).map_err(crate::dispatch::Failure::local)?;
     let sse = crate::provider::is_sse(s);
@@ -932,6 +1012,14 @@ pub fn test_connection(s: &LlmSettings) -> Result<()> {
         serde_json::Value::String(crate::tr!("只回复两个字符：ok").into())
     };
     let body = crate::provider::test_body(s, user);
+    if s.provider == LlmProvider::WorkbuddyCli {
+        crate::workbuddy::request(
+            &s.model,
+            body["messages"].as_array().context("Missing messages")?,
+            &std::sync::atomic::AtomicBool::new(false),
+        )?;
+        return Ok(());
+    }
     let fail_hint = if s.vision {
         crate::tr!(
             "连接失败。请确认服务地址、密钥及模型，并检查图片输入支持。 / Connection failed. Check the URL, API key, model, and image input support."

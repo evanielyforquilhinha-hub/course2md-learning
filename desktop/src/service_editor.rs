@@ -866,7 +866,10 @@ impl Desktop {
                         ),
                 );
         // Codex 端点固定、凭据由登录态持有：不展示地址与认证编辑
-        if protocol != ServiceProtocol::CodexResponses {
+        if !matches!(
+            protocol,
+            ServiceProtocol::CodexResponses | ServiceProtocol::WorkbuddyCli
+        ) {
             let address = editor.form.value(FormField::Address, cx);
             let endpoint = preferences::normalize_endpoint(&address, protocol)
                 .ok()
