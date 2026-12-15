@@ -306,7 +306,11 @@ fn task_stage_progress(
     if matches!(name, "llm" | "summary") {
         return (
             if !done && let Some(live) = live {
-                live.ai_detail().into()
+                if total > 0 && current <= total {
+                    course2md::tr!("已发送 {}/{} 批 · {}", current, total, live.ai_detail())
+                } else {
+                    live.ai_detail().into()
+                }
             } else {
                 String::new()
             },
@@ -1619,6 +1623,17 @@ impl Desktop {
             .resolve_for_execution_with_secrets(&task.plan.config, &refs, secrets)?
             .into_config();
         let course_id = workspace::course_dir_name(&task.plan.source_id);
+        let prompt_file = task.work_dir.join("ai-study-prompt.txt");
+        if !prompt_file.exists() {
+            let prompt = (!task.plan.study.prompt.trim().is_empty())
+                .then(|| task.plan.study.prompt.clone())
+                .or_else(|| self.preferences.generation().study_prompt.clone())
+                .or_else(|| crate::study_ui::standard_study_prompt().ok());
+            if let Some(prompt) = prompt {
+                crate::preferences::validate_study_prompt(&prompt)?;
+                course2md::checkpoint::atomic_write(&prompt_file, prompt.as_bytes())?;
+            }
+        }
         let service_versions = [("asr", refs.asr), ("llm", refs.llm)]
             .into_iter()
             .filter_map(|(purpose, reference)| reference.map(|r| (purpose.to_owned(), r)))
@@ -1638,7 +1653,11 @@ impl Desktop {
             operation: task.plan.operation.clone(),
             task_id: task.id.clone(),
             version_id: task.id.clone(),
-            course_dir: location.root.join(&course_id),
+            course_dir: course2md::result_layout::course_directory(
+                &location.root,
+                &course_id,
+                &task.plan.title,
+            )?,
             course_id,
             source,
             source_id: task.plan.source_id.clone(),
@@ -2436,6 +2455,14 @@ impl Desktop {
         });
         match result {
             Ok(task) => {
+                if task.state == TaskState::Complete
+                    && self.page != Page::Result
+                    && let Some(workspace) = &mut self.workspace
+                {
+                    if let Err(error) = workspace.clean_failed_results() {
+                        eprintln!("Result cleanup: {error}");
+                    }
+                }
                 if self.reader_viewer_open() {
                     crate::import_ui::ConversionFollow::interrupt_for_reader_viewer(
                         &mut self.following_conversion,
@@ -2559,7 +2586,7 @@ impl Desktop {
     }
 
     pub(crate) fn open_task_export_location(&mut self, id: String, cx: &mut Context<Self>) {
-        let destination = (|| {
+        let destination: Result<std::path::PathBuf> = (|| {
             let state = &self
                 .workspace
                 .as_ref()
@@ -2569,6 +2596,21 @@ impl Desktop {
             let location = state
                 .library(&task.plan.library_id)
                 .context(course2md::tr!("任务保存位置暂时不可用"))?;
+            if !task.exports_only()
+                && let Some(version) = &task.artifact
+                && let Some(course) = version
+                    .parent()
+                    .filter(|p| course2md::result_layout::is_versions_directory(p))
+                    .and_then(std::path::Path::parent)
+            {
+                let entry = course.join(format!(
+                    "{}－点击阅读.html",
+                    course2md::result_layout::title_stem(&task.plan.title)
+                ));
+                if entry.is_file() {
+                    return Ok(entry);
+                }
+            }
             workspace::available_task_export(task, location)
         })();
         match destination {
@@ -2973,9 +3015,11 @@ impl Desktop {
             .items_center()
             .flex_wrap()
             .child(div().flex_1().min_w(rems(14.)).max_w_full().child(heading));
-        let has_exports = self
-            .task_library(task)
-            .is_some_and(|location| !workspace::task_export_files(task, location).is_empty());
+        let has_exports =
+            (task.state == TaskState::Complete && !task.exports_only() && task.artifact.is_some())
+                || self.task_library(task).is_some_and(|location| {
+                    !workspace::task_export_files(task, location).is_empty()
+                });
         if let workspace::StudyProgress::Complete { output } = &task.study {
             let output = output.clone();
             row = row.child(

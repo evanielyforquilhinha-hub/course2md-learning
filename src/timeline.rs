@@ -97,8 +97,18 @@ pub fn merge(
         sections[i].end = next.min(media_end.max(sections[i].t));
     }
     let boundaries: Vec<f64> = sections.iter().map(|s| s.t).collect();
+    let ordered = boundaries.is_sorted();
     for ev in speech {
-        for piece in split_at_natural_boundaries(ev, &boundaries) {
+        // Only boundaries inside the utterance can split it. Keep the old
+        // filter for malformed/unordered input and exact punctuation semantics.
+        let candidates = if ordered {
+            let first = boundaries.partition_point(|&t| t <= ev.start + 0.3);
+            let count = boundaries[first..].partition_point(|&t| t < ev.end - 0.3);
+            &boundaries[first..first + count]
+        } else {
+            &boundaries[..]
+        };
+        for piece in split_at_natural_boundaries(ev, candidates) {
             let mid = (piece.start + piece.end) / 2.0;
             let idx = match sections[..].binary_search_by(|s| s.t.total_cmp(&mid)) {
                 Ok(i) => i,

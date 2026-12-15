@@ -10,6 +10,53 @@ import sys
 
 
 class StudyTests(unittest.TestCase):
+    def test_alignment_matches_strict_overlap_in_source_order(self):
+        times=[1,2,2,4,7]
+        events=[dict(start=a,end=b) for a,b in [(4,8),(0,1),(1,2),(1,9),(2,4),(0,3),(7,10),(10,11)]]
+        expected=[[e for e in events if e["end"]>a and e["start"]<b] for a,b in zip(times,times[1:]+[10])]
+        self.assertEqual(self.s.align_speech(times,10,events),expected)
+        self.assertEqual(self.s.align_speech([],0,events),[])
+
+    def test_manual_upload_reuses_auto_package_group(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);group=root/'发给AI讲解';group.mkdir()
+            self.s.write_json(group/'.course-id.json',{'schema':1,'id':'course-stable:chatgpt'})
+            auto=group/'课程－AI学习包.zip';auto.write_bytes(b'auto-package')
+            cache=root/'.生成缓存/cache';cache.mkdir(parents=True);(cache/'index.html').write_text('preview',encoding='utf-8')
+            entry=self.s.publish_study_result(cache,root,'course-stable:chatgpt','revision','课程','发给AI讲解',course_scoped=True)
+            self.assertEqual(entry.parent.parent,group)
+            self.assertEqual(auto.read_bytes(),b'auto-package')
+            self.assertFalse((root/'发给AI讲解（2）').exists())
+
+    def test_display_title_alias_keeps_published_source_identity(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);course=root/'PCB课程资料';version=course/'版本记录/第02版';version.mkdir(parents=True)
+            self.s.write_json(version/'manifest.json',{'course_id':'course-stable','version_id':'task-stable','title':'原声'})
+            self.s.write_json(root/'.course2md-titles.json',{'names':{course.name:'PCB设计错误（原声）'}})
+            self.assertEqual(self.s.source_identity(version,[]),('course-stable','course-stable:task-stable','PCB设计错误（原声）'))
+            self.assertEqual(json.loads((version/'manifest.json').read_text(encoding='utf-8'))['title'],'原声')
+
+    def test_course_selected_location_overrides_legacy_global_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);course=root/'课程资料';version=course/'版本记录/第01版';version.mkdir(parents=True)
+            (version/'frame.png').write_bytes(b'image')
+            self.s.write_json(version/'document.json',{'schema':1,'meta':{'title':'概率论'},'sections':[{'t':0,'end':1,'image':'frame.png','speech':[{'start':0,'end':1,'text':'讲解'}]}]})
+            result=root/'result.json'
+            with patch.object(self.s,'load_settings',return_value={'outputs_root':str(root/'wrong')}),patch.object(self.s,'http_client',side_effect=AssertionError('offline only')):
+                code=self.s.main(['--course',str(version),'--limit','all','--course-results-root',str(course),'--export-chatgpt','--result-file',str(result)])
+            self.assertEqual(code,0)
+            data=json.loads(result.read_text(encoding='utf-8'));self.assertTrue(Path(data['export_zip']).is_relative_to(course/'发给AI讲解'))
+            self.assertFalse((root/'wrong').exists())
+    def test_successful_output_has_a_course_name_and_failed_attempts_stay_in_cache(self):
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);cache=root/'.生成缓存/source/revision';cache.mkdir(parents=True)
+            (cache/'index.html').write_text('completed lesson',encoding='utf-8')
+            out=self.s.publish_study_result(cache,root,'source','revision','概率:随机事件')
+            self.assertEqual(out.name,'点击阅读.html')
+            self.assertIn('概率-随机事件－AI学习讲义',str(out))
+            self.assertNotIn('revision',str(out))
+            self.assertEqual(self.s.publish_study_result(cache,root,'source','revision','概率:随机事件'),out)
+
     def test_workbuddy_native_provider_preserves_route_and_accepts_its_model(self):
         config, prompt = self.s.read_native_payload(io.StringIO(json.dumps({
             'settings':{'provider':'workbuddy-cli','model':'glm-5v-turbo','enabled':True},

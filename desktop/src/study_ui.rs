@@ -170,6 +170,8 @@ fn request_args(script: &Path, course: &Path, limit: Limit, result: &Path) -> Ve
         limit.id().into(),
         "--result-file".into(),
         result.as_os_str().into(),
+        "--course-results-root".into(),
+        course2md::result_layout::course_results_root(course).into_os_string(),
     ]
 }
 
@@ -234,6 +236,8 @@ fn inspect(course: &Path) -> anyhow::Result<(Tool, Description, String)> {
             "--describe".into(),
             "--course".into(),
             course.as_os_str().into(),
+            "--course-results-root".into(),
+            course2md::result_layout::course_results_root(course).into_os_string(),
         ])
         .stdout(stdout.reopen()?)
         .spawn()?;
@@ -916,8 +920,20 @@ impl Desktop {
         cx.notify();
     }
 
-    pub(crate) fn study_running(&self) -> bool {
-        self.study_ui.phase == Phase::Running
+    pub(crate) fn study_action_label(&self, course: &Course) -> &'static str {
+        if self.saved_study_output(course).is_some() {
+            course2md::tr!("打开学习讲义")
+        } else if self.study_ui.phase.busy() {
+            if self.study_ui.course == course.dir {
+                course2md::tr!("查看处理进度")
+            } else {
+                course2md::tr!("查看其他课程进度")
+            }
+        } else if self.study_ui.course == course.dir && self.study_ui.export_zip.is_some() {
+            course2md::tr!("查看上传材料包")
+        } else {
+            course2md::tr!("生成学习讲义…")
+        }
     }
 
     pub(crate) fn saved_study_output(&self, course: &Course) -> Option<PathBuf> {
@@ -1269,6 +1285,19 @@ impl Desktop {
                         this.study_ui.output = output;
                         this.study_ui.error = error;
                         this.study_ui.export_zip = export_zip;
+                        if phase == Phase::Complete
+                            && this.study_ui.mode == Mode::Native
+                            && let Some(path) = this.study_ui.output.clone()
+                            && let Some(workspace) = &mut this.workspace
+                        {
+                            let version = this.study_ui.course.clone();
+                            if let Err(error) = workspace.transaction(|state| {
+                                state.remember_manual_study(&version, path);
+                                Ok(())
+                            }) {
+                                this.workspace_error = Some(format!("{error:#}"));
+                            }
+                        }
                     }
                     _ => {
                         this.study_ui.phase = Phase::Failed;
@@ -1305,7 +1334,7 @@ impl Desktop {
                 .segmented()
                 .options([
                     ("native", course2md::tr!("自动生成")),
-                    ("web", course2md::tr!("导出到 ChatGPT")),
+                    ("web", course2md::tr!("导出 AI 学习包")),
                 ])
                 .selected(if state.mode == Mode::Native {
                     "native"
@@ -1439,7 +1468,7 @@ impl Desktop {
             }
         } else {
             body = body.child(help(course2md::tr!(
-                "只导出截图、字幕和本次教学提示词，不调用 API。请到 ChatGPT 官网上传材料并选择模型；网页版额度以官网提示为准。"
+                "导出截图、对应文字和本次教学要求，不调用 API。把学习包发给支持 ZIP 和图片的 AI；不支持时先解压后分批上传。"
             )));
         }
         if let Some(prompt) = &state.prompt {
@@ -1571,7 +1600,7 @@ impl Desktop {
         }
         if state.phase == Phase::Complete {
             body = body.child(help(if state.mode == Mode::ChatGptExport {
-                course2md::tr!("材料已导出，请在 ChatGPT 网页手动生成讲义。")
+                course2md::tr!("AI 学习包已生成，可上传到支持 ZIP 和图片的 AI。")
             } else {
                 course2md::tr!("学习讲义已生成，可以打开阅读。")
             }));
@@ -1605,7 +1634,7 @@ impl Desktop {
         let state = &self.study_ui;
         let mut footer = v_flex().w_full().min_w_0().gap_3();
         let mut actions = h_flex().gap_2().flex_wrap().justify_end();
-        if !state.phase.busy() && state.phase != Phase::Complete {
+        if state.mode == Mode::Native && !state.phase.busy() && state.phase != Phase::Complete {
             let version = state.service.clone();
             actions = actions.child(
                 quiet("study-manage-service")
@@ -1625,7 +1654,7 @@ impl Desktop {
         if let Some(zip) = &state.export_zip {
             let zip = zip.clone();
             actions = actions.child(
-                outline_pill("study-show-export")
+                primary_pill("study-show-export")
                     .icon(icons::folder_open())
                     .label(course2md::tr!("查看上传材料包"))
                     .on_click(move |_, _, cx| cx.reveal_path(&zip)),
@@ -1643,7 +1672,10 @@ impl Desktop {
             let output = output.clone();
             actions = actions.child(
                 outline_pill("study-open-result")
-                    .when(state.phase == Phase::Complete, |button| button.primary())
+                    .when(
+                        state.phase == Phase::Complete && state.mode == Mode::Native,
+                        |button| button.primary(),
+                    )
                     .icon(icons::book_open())
                     .label(if state.mode == Mode::ChatGptExport {
                         course2md::tr!("查看导出材料")
@@ -1660,12 +1692,14 @@ impl Desktop {
                         )
                     })),
             );
-            actions = actions.child(
-                quiet("study-file-location")
-                    .icon(icons::folder_open())
-                    .label(course2md::tr!("查看讲义文件"))
-                    .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
-            );
+            if state.mode == Mode::Native {
+                actions = actions.child(
+                    quiet("study-file-location")
+                        .icon(icons::folder_open())
+                        .label(course2md::tr!("查看讲义文件"))
+                        .on_click(move |_, _, cx| cx.reveal_path(&reveal)),
+                );
+            }
         }
         if state.phase.can_start() {
             let enabled = state
@@ -1685,7 +1719,7 @@ impl Desktop {
                 primary_pill("study-start")
                     .icon(icons::play_arrow())
                     .label(if state.mode == Mode::ChatGptExport {
-                        course2md::tr!("导出上传材料")
+                        course2md::tr!("导出 AI 学习包")
                     } else {
                         course2md::tr!("开始生成")
                     })
@@ -1794,7 +1828,9 @@ mod tests {
         assert_eq!(args[7], "10");
         assert_eq!(args[8], "--result-file");
         assert_eq!(args[9], result.as_os_str());
-        assert_eq!(args.len(), 10);
+        assert_eq!(args.len(), 12);
+        assert_eq!(args[10], "--course-results-root");
+        assert_eq!(args[11], course.as_os_str());
         assert!(!args.iter().any(|arg| arg == "--open"));
         assert_eq!(Limit::default(), Limit::Three);
         assert_eq!(Limit::from_id("all"), Some(Limit::All));

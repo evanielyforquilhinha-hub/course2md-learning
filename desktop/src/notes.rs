@@ -54,7 +54,7 @@ impl Course {
     pub fn storage_dir(&self) -> PathBuf {
         self.dir
             .parent()
-            .filter(|parent| parent.file_name().is_some_and(|name| name == "versions"))
+            .filter(|parent| course2md::result_layout::is_versions_directory(parent))
             .and_then(Path::parent)
             .unwrap_or(&self.dir)
             .to_path_buf()
@@ -125,7 +125,7 @@ fn current_course(dir: &Path) -> Result<Course> {
         Ok(course)
     };
     current().or_else(|error| {
-        let mut intact = std::fs::read_dir(dir.join("versions"))
+        let mut intact = std::fs::read_dir(course2md::result_layout::versions_directory(dir))
             .into_iter()
             .flatten()
             .filter_map(Result::ok)
@@ -174,7 +174,9 @@ pub fn scan_library(root: &Path) -> Result<LibraryScan> {
                         match entry {
                             Ok(entry) => {
                                 if entry.file_name().to_string_lossy().starts_with('.')
-                                    || entry.file_name() == "versions"
+                                    || course2md::result_layout::is_versions_directory(
+                                        &entry.path(),
+                                    )
                                 {
                                     continue;
                                 }

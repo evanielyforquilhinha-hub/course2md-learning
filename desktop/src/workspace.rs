@@ -457,7 +457,6 @@ fn task_export_directory(task: &TaskRecord, location: &LibraryLocation) -> Optio
         return None;
     }
     if task.exports_only() {
-        let course = crate::workspace::course_dir_name(&task.plan.source_id);
         let course2md::execution::Operation::Reprocess {
             base_version_dir, ..
         } = &task.plan.operation
@@ -465,9 +464,9 @@ fn task_export_directory(task: &TaskRecord, location: &LibraryLocation) -> Optio
             return None;
         };
         Some(
-            location
-                .root
-                .join(course)
+            base_version_dir
+                .parent()?
+                .parent()?
                 .join("exports")
                 .join(base_version_dir.file_name()?)
                 .join(&task.id),
@@ -634,6 +633,22 @@ impl State {
             })
             .max_by_key(|(updated, _)| *updated)
             .map(|(_, output)| output)
+    }
+    pub fn remember_manual_study(&mut self, version: &Path, output: PathBuf) {
+        if let Some(task) = self
+            .tasks
+            .iter_mut()
+            .filter(|t| {
+                t.artifact.as_deref() == Some(version)
+                    && t.state.finished()
+                    && !matches!(t.study, StudyProgress::Running | StudyProgress::Pending)
+            })
+            .max_by_key(|t| t.updated)
+        {
+            task.study = StudyProgress::Complete { output };
+            task.updated = now();
+            task.study_meter = None;
+        }
     }
     pub fn next_task(&self) -> Option<&TaskRecord> {
         self.tasks.iter().find(|t| {
@@ -1472,11 +1487,16 @@ fn create_library_marker(location: &LibraryLocation) -> Result<()> {
 }
 
 fn reconcile_artifact(task: &mut TaskRecord, location: &LibraryLocation) -> Result<()> {
-    if task.artifact.is_some() && !task.exports_only() {
+    if task.artifact.as_ref().is_some_and(|p| p.is_dir()) && !task.exports_only() {
         return Ok(());
     }
     let course = course_dir_name(&task.plan.source_id);
-    let version = location.root.join(&course).join("versions").join(&task.id);
+    let course_dir = course2md::result_layout::find_course_directory(&location.root, &course)
+        .unwrap_or_else(|| location.root.join(&course));
+    let version =
+        course2md::result_layout::find_version(&course_dir, &task.id).unwrap_or_else(|| {
+            course2md::result_layout::versions_directory(&course_dir).join(&task.id)
+        });
     if version.join("manifest.json").is_file() {
         let manifest = course2md::artifact::read_manifest(&version.join("manifest.json"))?;
         ensure!(
@@ -2150,6 +2170,71 @@ impl Workspace {
         self.writer.enqueue(self.state.clone());
         self.writer.flush()
     }
+
+    /// Run only after completion/startup, never while rendering or from steady progress events.
+    pub fn clean_failed_results(&mut self) -> Result<()> {
+        if !self.state.tasks.iter().any(|t| {
+            t.state == TaskState::Partial
+                && t.artifact.is_some()
+                && t.handled_by.as_deref().is_some_and(|id| {
+                    self.state
+                        .task(id)
+                        .is_some_and(|next| next.state == TaskState::Complete)
+                })
+        }) {
+            return Ok(());
+        }
+        // A durable replacement is required before any failed public result is removed.
+        self.save()?;
+        let mut protected = Vec::new();
+        for task in &self.state.tasks {
+            if !task.state.finished() {
+                protected.extend(task.artifact.iter().cloned());
+                if let course2md::execution::Operation::Reprocess {
+                    base_version_dir, ..
+                } = &task.plan.operation
+                {
+                    protected.push(base_version_dir.clone());
+                }
+            }
+            if matches!(task.study, StudyProgress::Pending | StudyProgress::Running) {
+                protected.extend(task.artifact.iter().cloned());
+            }
+        }
+        let candidates: Vec<_> = self
+            .state
+            .tasks
+            .iter()
+            .filter(|t| t.state == TaskState::Complete)
+            .filter_map(|t| t.artifact.clone())
+            .collect();
+        let mut removed = Vec::new();
+        for version in candidates {
+            if version.join("manifest.json").is_file() {
+                // An older successful history entry may not be current; leave it alone.
+                if let Ok(mut paths) =
+                    course2md::result_layout::prune_failed_versions(&version, &protected)
+                {
+                    removed.append(&mut paths);
+                }
+            }
+        }
+        if !removed.is_empty() {
+            self.transaction(|state| {
+                for task in &mut state.tasks {
+                    if task.artifact.as_ref().is_some_and(|p| removed.contains(p)) {
+                        task.artifact = None;
+                    }
+                }
+                state
+                    .positions
+                    .retain(|key, _| !removed.iter().any(|p| key == p.to_string_lossy().as_ref()));
+                Ok(())
+            })?;
+            self.save()?;
+        }
+        Ok(())
+    }
     /// Throttled progress save for the task event stream. Stage transitions,
     /// completion and exit flush through `save`; steady progress reaches the
     /// disk at most once per interval. Returns true when this call wrote.
@@ -2382,6 +2467,41 @@ pub(crate) fn accept_source(
 mod tests {
     use super::*;
     use course2md::execution::Component;
+    #[test]
+    fn successful_retry_cleans_failed_public_version_and_preserves_retry_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut ws = test_workspace(dir.path());
+        let snapshot = plan(&ws.state.default_library);
+        let first = ws.state.enqueue(snapshot.clone(), None).unwrap().0;
+        let old = publish_note(&ws.state, &first, true);
+        let original = ws.state.task_mut(&first).unwrap();
+        original.state = TaskState::Partial;
+        original.artifact = Some(old.clone());
+        let cache = original.work_dir.join("asr.jsonl");
+        std::fs::create_dir_all(cache.parent().unwrap()).unwrap();
+        std::fs::write(&cache, "saved transcript").unwrap();
+        let mut repair = snapshot;
+        repair.operation = course2md::execution::Operation::Reprocess {
+            base_version_dir: old.clone(),
+            components: vec![Component::Proofreading],
+            prior_work_dir: Some(original.work_dir.clone()),
+        };
+        let next = ws.state.enqueue(repair, Some(first.clone())).unwrap().0;
+        let new = publish_note(&ws.state, &next, false);
+        let task = ws.state.task_mut(&next).unwrap();
+        task.state = TaskState::Complete;
+        task.artifact = Some(new.clone());
+        ws.clean_failed_results().unwrap();
+        assert!(!old.exists());
+        assert!(new.join("manifest.json").is_file());
+        assert!(cache.is_file());
+        assert!(ws.state.task(&first).unwrap().artifact.is_none());
+        let state = Workspace::read(&ws.path).unwrap();
+        assert_eq!(
+            state.task(&next).unwrap().artifact.as_deref(),
+            Some(new.as_path())
+        );
+    }
     fn source(input: &str, title: &str) -> crate::source::Source {
         serde_json::from_value(serde_json::json!({"input":input,"title":title,"author":"","duration":60.0,"cover":null,"cover_error":null})).unwrap()
     }
@@ -2409,9 +2529,8 @@ mod tests {
         let output = PathBuf::from("/tmp/lectures/one/index.html");
         let task = state.task_mut(&id).unwrap();
         task.artifact = Some(version.clone());
-        task.study = StudyProgress::Complete {
-            output: output.clone(),
-        };
+        task.state = TaskState::Complete;
+        state.remember_manual_study(&version, output.clone());
         let restored: State = serde_json::from_slice(&serde_json::to_vec(&state).unwrap()).unwrap();
         assert_eq!(restored.study_output_for(&version), Some(output.as_path()));
         assert_eq!(

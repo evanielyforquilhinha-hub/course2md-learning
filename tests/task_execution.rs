@@ -13,6 +13,11 @@ use std::{
     process::{Command, Output, Stdio},
 };
 
+fn version_path(course: &Path, id: &str) -> std::path::PathBuf {
+    course2md::result_layout::find_version(course, id)
+        .unwrap_or_else(|| course2md::result_layout::versions_directory(course).join(id))
+}
+
 fn request(root: &Path, source: &Path) -> Request {
     let mut config = ConfigFile::default();
     config.defaults.formats = Some(vec![]);
@@ -285,7 +290,7 @@ fn explicit_subtitles_zero_exports_and_confirmed_title_survive_real_conversion_a
             .iter()
             .any(|event| event["stage"] == "transcribe" || event["stage"] == "audio")
     );
-    let version = request.course_dir.join("versions/version-one");
+    let version = version_path(&request.course_dir, "version-one");
     let manifest = artifact::read_manifest(&version.join("manifest.json")).unwrap();
     assert!(!manifest.frames.is_empty());
     artifact::validate_version(&version, &manifest).unwrap();
@@ -322,9 +327,7 @@ fn broken_video_preserves_readable_subtitles_as_partial_note_without_phantom_ima
     let observed = events(&output);
     assert!(output.status.success(), "{observed:#?}");
     let manifest = artifact::read_manifest(
-        &request
-            .course_dir
-            .join("versions/version-one/manifest.json"),
+        &version_path(&request.course_dir, "version-one").join("manifest.json"),
     )
     .unwrap();
     assert!(manifest.partial);
@@ -334,7 +337,8 @@ fn broken_video_preserves_readable_subtitles_as_partial_note_without_phantom_ima
         artifact::Status::Failed
     );
     let body =
-        std::fs::read_to_string(request.course_dir.join("versions/version-one/course.md")).unwrap();
+        std::fs::read_to_string(version_path(&request.course_dir, "version-one").join("course.md"))
+            .unwrap();
     assert!(body.contains("这里是已选字幕"));
     assert!(!body.contains("![]"));
     assert!(!body.contains("本段无语音"));
@@ -568,9 +572,7 @@ fn proofreading_images_and_custom_rules_match_the_requested_outputs() {
     let output = run(root.path(), &initial);
     assert!(output.status.success(), "{:?}", events(&output));
     let manifest = artifact::read_manifest(
-        &initial
-            .course_dir
-            .join("versions/version-one/manifest.json"),
+        &version_path(&initial.course_dir, "version-one").join("manifest.json"),
     )
     .unwrap();
     assert!(!manifest.partial, "{manifest:?}");
@@ -638,7 +640,7 @@ fn summary_only_reprocessing_retries_known_failure_once_without_repeating_source
         2,
         "an explicit response_format rejection allows one resend without it; the following arbitrary HTTP 400 must not change and resend the payload"
     );
-    let base = initial.course_dir.join("versions/version-one");
+    let base = version_path(&initial.course_dir, "version-one");
     let first_manifest = artifact::read_manifest(&base.join("manifest.json")).unwrap();
     assert_eq!(
         first_manifest.outcomes.summary.status,
@@ -716,14 +718,14 @@ fn summary_only_reprocessing_retries_known_failure_once_without_repeating_source
     final_retry.version_id = "summary-final".into();
     final_retry.work_dir = root.path().join("final-work");
     final_retry.operation = course2md::execution::Operation::Reprocess {
-        base_version_dir: initial.course_dir.join("versions/summary-retry"),
+        base_version_dir: version_path(&initial.course_dir, "summary-retry"),
         components: vec![Component::Summary],
         prior_work_dir: Some(retry.work_dir.clone()),
     };
     let third = run(root.path(), &final_retry);
     assert!(third.status.success(), "{:?}", events(&third));
     assert_eq!(mock.calls.load(Ordering::SeqCst), 4);
-    let final_dir = initial.course_dir.join("versions/summary-final");
+    let final_dir = version_path(&initial.course_dir, "summary-final");
     let manifest = artifact::read_manifest(&final_dir.join("manifest.json")).unwrap();
     assert_eq!(
         manifest.outcomes.summary.status,
@@ -803,7 +805,7 @@ fn proofreading_resend_continues_unsent_summary_without_repeating_source_work() 
     assert_eq!(receipt.purpose, "proofreading");
     assert!(receipt.description.contains("00:00–00:07"));
     assert!(!String::from_utf8_lossy(&first.stdout).contains("private-task-key"));
-    let base = original.course_dir.join("versions/version-one");
+    let base = version_path(&original.course_dir, "version-one");
     let manifest = artifact::read_manifest(&base.join("manifest.json")).unwrap();
     assert_eq!(manifest.outcomes.summary.status, artifact::Status::Failed);
     let untouched = std::fs::read(base.join("document.json")).unwrap();
@@ -834,9 +836,10 @@ fn proofreading_resend_continues_unsent_summary_without_repeating_source_work() 
             .iter()
             .any(|event| event["stage"] == "transcribe" || event["stage"] == "download")
     );
-    let updated =
-        artifact::read_manifest(&retry.course_dir.join("versions/retry-polish/manifest.json"))
-            .unwrap();
+    let updated = artifact::read_manifest(
+        &version_path(&retry.course_dir, "retry-polish").join("manifest.json"),
+    )
+    .unwrap();
     assert_eq!(
         updated.outcomes.proofreading.status,
         artifact::Status::Succeeded
@@ -868,7 +871,7 @@ fn export_only_recovery_uses_the_saved_version_after_source_and_subtitle_are_gon
     std::fs::write(&source, b"broken").unwrap();
     let original = request(root.path(), &source);
     assert!(run(root.path(), &original).status.success());
-    let base = original.course_dir.join("versions/version-one");
+    let base = version_path(&original.course_dir, "version-one");
     let pointer = std::fs::read(original.course_dir.join("current.json")).unwrap();
     let mut export = original.clone();
     export.task_id = "exports".into();
@@ -901,12 +904,7 @@ fn export_only_recovery_uses_the_saved_version_after_source_and_subtitle_are_gon
         std::fs::read(original.course_dir.join("current.json")).unwrap(),
         pointer
     );
-    assert!(
-        !original
-            .course_dir
-            .join("versions/unused-new-body")
-            .exists()
-    );
+    assert!(!version_path(&original.course_dir, "unused-new-body").exists());
 }
 
 #[test]

@@ -872,6 +872,14 @@ impl Desktop {
     }
 
     fn navigate(&mut self, page: Page, cx: &mut Context<Self>) {
+        if self.page == Page::Result
+            && page != Page::Result
+            && let Some(workspace) = &mut self.workspace
+        {
+            if let Err(error) = workspace.clean_failed_results() {
+                eprintln!("Result cleanup: {error}");
+            }
+        }
         self.transient_task_result = None;
         if page != Page::New
             || matches!(

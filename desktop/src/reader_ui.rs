@@ -2454,7 +2454,7 @@ impl Desktop {
                             .is_file()
                             && ancestor.parent().is_some_and(|parent| parent
                                 .file_name()
-                                .is_some_and(|name| name == "versions"))),
+                                .is_some_and(|name| name == "versions" || name == "版本记录"))),
                     course2md::tr!("不能保存在笔记自己的文件夹里，请换个位置")
                 );
                 // The native save panel owns the explicit overwrite decision; the old file
@@ -3377,18 +3377,13 @@ impl Desktop {
             );
         }
         let study_course = preview.course.clone();
+        let study_label = self.study_action_label(&study_course);
         toolbar = toolbar.child(
             outline_pill("reader-study-notes")
                 .icon(icons::book_open())
-                .when(!compact || self.study_running(), |button| {
-                    button.label(if self.study_running() {
-                        course2md::tr!("讲义生成中…")
-                    } else {
-                        course2md::tr!("AI 学习讲义")
-                    })
-                })
-                .accessibility_label(course2md::tr!("AI 学习讲义"))
-                .tooltip(course2md::tr!("AI 学习讲义"))
+                .when(!compact, |button| button.label(study_label))
+                .accessibility_label(study_label)
+                .tooltip(study_label)
                 .on_click(cx.listener(move |this, _, window, cx| {
                     this.open_course_study(study_course.clone(), window, cx);
                 })),
@@ -5236,7 +5231,7 @@ fn load_reader_data(preview: &notes::Preview) -> ReaderData {
         }
         let parent = dir
             .parent()
-            .filter(|parent| parent.file_name().is_some_and(|name| name == "versions"));
+            .filter(|parent| course2md::result_layout::is_versions_directory(parent));
         if let Some(parent) = parent {
             match std::fs::read_dir(parent) {
                 Ok(entries) => {

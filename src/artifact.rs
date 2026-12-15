@@ -240,7 +240,9 @@ impl Target {
         }
     }
     pub fn version_dir(&self) -> PathBuf {
-        self.course_dir.join("versions").join(&self.version_id)
+        crate::result_layout::find_version(&self.course_dir, &self.version_id).unwrap_or_else(
+            || crate::result_layout::versions_directory(&self.course_dir).join(&self.version_id),
+        )
     }
 }
 
@@ -412,7 +414,7 @@ pub fn publish_blocking(
         commit_current(target, &manifest)?;
         return Ok(manifest);
     }
-    let versions = target.course_dir.join("versions");
+    let versions = crate::result_layout::versions_directory(&target.course_dir);
     std::fs::create_dir_all(&versions)?;
     let staging = tempfile::Builder::new()
         .prefix(".publishing-")
@@ -454,6 +456,18 @@ pub fn publish_blocking(
     }
     atomic_write_shared(&staging.path().join("course.md"), markdown.as_bytes())?;
     meta.save(&staging.path().join("meta.json"))?;
+    let prompt_file = work_dir.join("ai-study-prompt.txt");
+    let teaching_prompt = if prompt_file.is_file() {
+        Some(std::fs::read_to_string(prompt_file)?)
+    } else {
+        None
+    };
+    crate::ai_bundle::write_package(
+        staging.path(),
+        &document,
+        teaching_prompt.as_deref(),
+        &staging.path().join("AI学习包.zip"),
+    )?;
     // Preserve original fine-grained transcript for later independent local/AI work.
     if work_dir.join("timeline.jsonl").is_file() {
         std::fs::copy(
@@ -483,6 +497,7 @@ pub fn publish_blocking(
         "document.json".to_string(),
         "course.md".to_string(),
         "meta.json".to_string(),
+        "AI学习包.zip".to_string(),
     ];
     if staging.path().join("timeline.jsonl").is_file() {
         paths.push("timeline.jsonl".into());
@@ -542,11 +557,19 @@ pub fn publish_blocking(
         &serde_json::to_vec_pretty(&manifest)?,
     )?;
     sync_dir(staging.path())?;
-    std::fs::rename(staging.path(), target.version_dir()).context(crate::tr!(
+    let destination =
+        crate::result_layout::new_version_directory(&target.course_dir, manifest.revision);
+    std::fs::rename(staging.path(), &destination).context(crate::tr!(
         "无法发布笔记版本；旧笔记已保留 / Could not publish note version"
     ))?;
     sync_dir(&versions)?;
     commit_current(target, &manifest)?;
+    if !manifest.partial
+        && let Err(error) =
+            crate::result_layout::write_reading_entry(&target.course_dir, &destination, &document)
+    {
+        eprintln!("Reading entry: {error}");
+    }
     Ok(manifest)
 }
 
@@ -576,7 +599,12 @@ fn commit_current(target: &Target, manifest: &Manifest) -> Result<()> {
             schema: 1,
             course_id: target.course_id.clone(),
             version_id: target.version_id.clone(),
-            manifest: format!("versions/{}/manifest.json", target.version_id),
+            manifest: target
+                .version_dir()
+                .join("manifest.json")
+                .strip_prefix(&target.course_dir)?
+                .to_string_lossy()
+                .replace('\\', "/"),
         })?,
     )?;
     sync_dir(&target.course_dir)
@@ -772,9 +800,9 @@ mod tests {
             old_pointer
         );
         assert!(
-            target
-                .course_dir
-                .join("versions/v1/document.json")
+            crate::result_layout::find_version(&target.course_dir, "v1")
+                .unwrap()
+                .join("document.json")
                 .is_file()
         );
         assert!(!target.version_dir().exists());

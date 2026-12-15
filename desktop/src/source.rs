@@ -453,7 +453,10 @@ pub fn probe(input: String, online: bool, cancel: Arc<AtomicBool>) -> Result<Sou
         course2md::fetch::OnlineProbe::Unresolved { message } => {
             SourceProbe::Unresolved { message }
         }
-        course2md::fetch::OnlineProbe::Video { video } => {
+        course2md::fetch::OnlineProbe::Video { mut video } => {
+            check_cancel(&cancel)?;
+            course2md::fetch::enrich_bilibili_video(&mut video);
+            check_cancel(&cancel)?;
             let mut source = Source {
                 input: video.meta.webpage_url,
                 title: video.meta.title,

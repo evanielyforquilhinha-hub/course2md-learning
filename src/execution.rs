@@ -151,7 +151,8 @@ impl Request {
         );
         anyhow::ensure!(
             self.work_dir != self.course_dir
-                && !self.work_dir.starts_with(self.course_dir.join("versions")),
+                && !self.work_dir.starts_with(self.course_dir.join("versions"))
+                && !self.work_dir.starts_with(self.course_dir.join("版本记录")),
             crate::tr!("工作目录不能位于已发布版本内 / Work directory overlaps published versions")
         );
         anyhow::ensure!(

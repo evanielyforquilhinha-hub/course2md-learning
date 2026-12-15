@@ -1032,7 +1032,8 @@ impl Desktop {
                                 .get(&course.storage_dir())
                                 .is_some_and(|location| scope.available.contains(&location.root))
                     });
-                if !in_scope || !course.title.to_lowercase().contains(&query) {
+                if !in_scope || (!query.is_empty() && !course.title.to_lowercase().contains(&query))
+                {
                     return None;
                 }
                 let matches_folder = match self.folder_filter {

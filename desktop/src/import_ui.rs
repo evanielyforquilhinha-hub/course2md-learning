@@ -2914,6 +2914,28 @@ impl Desktop {
         {
             services.insert(0, version.clone());
         }
+        if services.is_empty() {
+            return v_flex()
+                .min_w_0()
+                .gap_2()
+                .child(aux_text(course2md::tr!(
+                    "添加服务后可使用，也可以关闭此选项继续。"
+                )))
+                .child(
+                    outline_pill(("import-add-ai", index))
+                        .self_start()
+                        .icon(icons::settings())
+                        .label(course2md::tr!("添加 AI 服务"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_settings(window, cx);
+                            this.select_settings_tab(
+                                crate::settings_ui::SettingsTab::Services,
+                                window,
+                                cx,
+                            );
+                        })),
+                );
+        }
         let label = match stage {
             ImportAiStage::Proofread => course2md::tr!("校对与摘要服务"),
             ImportAiStage::Study => course2md::tr!("讲义服务"),
@@ -3514,10 +3536,19 @@ impl Desktop {
             })
             .child(outlined_field_label(
                 "import-destination-label",
-                course2md::tr!("保存到"),
+                course2md::tr!("笔记分类"),
                 TEXT_AUX,
                 view,
             ))
+            .when_some(selected, |body, library| {
+                body.child(aux_text(course2md::tr!(
+                    "文件位置 · {}",
+                    library.root.display()
+                )))
+            })
+            .child(aux_text(course2md::tr!(
+                "完成后自动保存阅读网页和 AI 学习包。"
+            )))
     }
 
     fn import_exports(&self, cx: &mut Context<Self>) -> Div {
@@ -3875,21 +3906,21 @@ impl Desktop {
                     .child(self.import_text_mode_options(window, cx))
                     .child(div().h(px(1.)).bg(color(HAIRLINE)))
                     .child(self.import_ai_options(cx))
-                    .child(div().h(px(1.)).bg(color(HAIRLINE)))
-                    .child(self.import_study_options(cx))
-                    .child(div().h(px(1.)).bg(color(HAIRLINE)))
-                    .child(self.import_destination(cx))
-                    .child(self.import_exports(cx))
                     .child(
                         h_flex().w_full().justify_end().pt(rems(8. / 14.)).child(
                             quiet("reset-task-overrides")
                                 .icon(icons::refresh())
-                                .label(course2md::tr!("恢复 AI 默认"))
+                                .label(course2md::tr!("恢复校对与摘要开关"))
                                 .on_click(
                                     cx.listener(|this, _, _, cx| this.reset_task_ai_overrides(cx)),
                                 ),
                         ),
-                    ),
+                    )
+                    .child(div().h(px(1.)).bg(color(HAIRLINE)))
+                    .child(self.import_study_options(cx))
+                    .child(div().h(px(1.)).bg(color(HAIRLINE)))
+                    .child(self.import_destination(cx))
+                    .child(self.import_exports(cx)),
             )
         } else {
             None

@@ -399,7 +399,24 @@ fn apply_bilibili_view(candidates: &mut [SourceCandidate], bvid: &str, view: &Bi
         };
         let untitled =
             candidate.title.trim().is_empty() || candidate.title.trim() == candidate.input.trim();
-        if untitled {
+        let part = page
+            .part
+            .as_deref()
+            .map(str::trim)
+            .filter(|p| !p.is_empty());
+        if part == Some(candidate.title.trim())
+            && let Some(main) = view
+                .title
+                .as_deref()
+                .map(str::trim)
+                .filter(|t| !t.is_empty())
+        {
+            candidate.title = if part == Some(main) {
+                main.to_owned()
+            } else {
+                format!("{main}（{}）", part.unwrap_or_default())
+            };
+        } else if untitled {
             // 分集标题为空时回落到合集标题（同一 BV 只有一个标题）
             let title = page
                 .part
@@ -474,6 +491,19 @@ pub fn enrich_bilibili_candidates(candidates: &mut [SourceCandidate]) {
             }
         }
     }
+}
+
+pub fn enrich_bilibili_video(video: &mut OnlineVideo) {
+    let mut candidates = [SourceCandidate {
+        title: video.meta.title.clone(),
+        input: video.meta.webpage_url.clone(),
+        identity: Some(video.identity.clone()),
+        duration: Some(video.meta.duration),
+        thumbnail: video.thumbnail.clone(),
+    }];
+    enrich_bilibili_candidates(&mut candidates);
+    video.meta.title = candidates[0].title.clone();
+    video.thumbnail = candidates[0].thumbnail.clone();
 }
 
 fn subtitle_evidence(
@@ -655,7 +685,15 @@ pub async fn probe_online(url: &str) -> Result<OnlineProbe> {
     let out = run_output(ytdlp_url(&mut cmd, url))
         .await
         .map_err(|e| crate::auth::with_bilibili_login_tip(url, e))?;
-    parse_online_probe(&out.stdout, url, &String::from_utf8_lossy(&out.stderr))
+    match parse_online_probe(&out.stdout, url, &String::from_utf8_lossy(&out.stderr))? {
+        OnlineProbe::Video { mut video } => tokio::task::spawn_blocking(move || {
+            enrich_bilibili_video(&mut video);
+            OnlineProbe::Video { video }
+        })
+        .await
+        .context("Video title enrichment worker failed"),
+        other => Ok(other),
+    }
 }
 
 /// 抓取的平台字幕（yt-dlp 产物）。
@@ -1202,6 +1240,28 @@ mod tests {
             ..probed.clone()
         };
         assert_eq!(candidate_identity(&unknown), None);
+    }
+
+    #[test]
+    fn bilibili_part_labels_keep_the_main_video_title_and_original_part() {
+        let input = "https://www.bilibili.com/video/BV1dDWg6HEqb?p=2";
+        let mut candidates = vec![SourceCandidate {
+            title: "原声".into(),
+            input: input.into(),
+            identity: None,
+            duration: Some(943.),
+            thumbnail: None,
+        }];
+        let view:BilibiliViewData=serde_json::from_value(serde_json::json!({"title":"你绝不能犯的 8 个 PCB 设计错误","pages":[{"page":2,"part":"原声","duration":943}]})).unwrap();
+        apply_bilibili_view(&mut candidates, "BV1dDWg6HEqb", &view);
+        assert_eq!(
+            candidates[0].title,
+            "你绝不能犯的 8 个 PCB 设计错误（原声）"
+        );
+        assert_eq!(candidates[0].input, input);
+        candidates[0].title = "用户指定的名字".into();
+        apply_bilibili_view(&mut candidates, "BV1dDWg6HEqb", &view);
+        assert_eq!(candidates[0].title, "用户指定的名字");
     }
 
     #[test]

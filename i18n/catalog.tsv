@@ -2527,3 +2527,17 @@ AI 学习讲义	AI 学习讲义	AI study notes	AI 學習講義	AI 学習ノー�
 WorkBuddy 请求未完成；请检查登录、模型与额度，确认原请求后再重试 / WorkBuddy request did not complete; check login, model and credits before retrying	WorkBuddy 请求未完成；请检查登录、模型与额度，确认原请求后再重试	WorkBuddy request did not complete; check login, model and credits before retrying	WorkBuddy 請求未完成；請檢查登入、模型與額度，確認原請求後再重試	WorkBuddy の処理が完了しませんでした。ログイン、モデル、利用枠と元のリクエストを確認してください。
 未找到 WorkBuddy CLI，请先安装并登录 WorkBuddy / WorkBuddy CLI was not found; install and sign in to WorkBuddy	未找到 WorkBuddy CLI，请先安装并登录 WorkBuddy	WorkBuddy CLI was not found; install and sign in to WorkBuddy	找不到 WorkBuddy CLI，請先安裝並登入 WorkBuddy	WorkBuddy CLI が見つかりません。WorkBuddy をインストールしてログインしてください。
 未找到 Node.js，请安装 Node.js 后重试 / Node.js was not found; install Node.js and retry	未找到 Node.js，请安装 Node.js 后重试	Node.js was not found; install Node.js and retry	找不到 Node.js，請安裝 Node.js 後重試	Node.js が見つかりません。Node.js をインストールしてください。
+
+导出 AI 学习包	导出 AI 学习包	Export AI learning package	匯出 AI 學習包	AI 学習パッケージを出力
+导出截图、对应文字和本次教学要求，不调用 API。把学习包发给支持 ZIP 和图片的 AI；不支持时先解压后分批上传。	导出截图、对应文字和本次教学要求，不调用 API。把学习包发给支持 ZIP 和图片的 AI；不支持时先解压后分批上传。	Export images, matching text and learning instructions without an API call. Upload to an AI that reads ZIPs and images, or extract and upload in batches.	匯出截圖、對應文字和本次教學要求，不呼叫 API。把學習包傳給支援 ZIP 和圖片的 AI；不支援時先解壓縮後分批上傳。	画像・対応する文字・学習指示を API 呼び出しなしで出力します。ZIP と画像に対応する AI に送るか、解凍して分割送信してください。
+AI 学习包已生成，可上传到支持 ZIP 和图片的 AI。	AI 学习包已生成，可上传到支持 ZIP 和图片的 AI。	AI learning package is ready. Upload to an AI that supports ZIP files and images.	AI 學習包已產生，可上傳到支援 ZIP 和圖片的 AI。	AI 学習パッケージを作成しました。ZIP と画像に対応する AI に送信できます。
+查看处理进度	查看处理进度	View progress	查看處理進度	進捗を確認
+查看其他课程进度	查看其他课程进度	View other course progress	查看其他課程進度	他の講座の進捗を確認
+生成学习讲义…	生成学习讲义…	Generate study notes…	產生學習講義…	学習ノートを生成…
+已发送 {}/{} 批 · {}	已发送 {}/{} 批 · {}	Sent {}/{} batches · {}	已傳送 {}/{} 批 · {}	送信済み {}/{} バッチ · {}
+已收到 AI 响应	已收到 AI 响应	AI has responded	已收到 AI 回應	AI から応答あり
+恢复校对与摘要开关	恢复校对与摘要开关	Reset proofreading and summary switches	還原校對與摘要開關	校正と要約の設定を戻す
+添加服务后可使用，也可以关闭此选项继续。	添加服务后可使用，也可以关闭此选项继续。	Add a service or turn this option off to continue.	新增服務後可使用，也可以關閉此選項繼續。	サービスを追加するか、この項目をオフにしてください。
+笔记分类	笔记分类	Note category	筆記分類	ノートの分類
+文件位置 · {}	文件位置 · {}	File location · {}	檔案位置 · {}	保存先 · {}
+完成后自动保存阅读网页和 AI 学习包。	完成后自动保存阅读网页和 AI 学习包。	A reading page and AI learning package are saved automatically.	完成後自動儲存閱讀網頁和 AI 學習包。	閲覧ページと AI 学習パッケージを自動保存します。

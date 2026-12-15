@@ -55,7 +55,7 @@ impl Activity {
     /// Live AI stage status: the first returned response replaces the waiting text.
     pub fn ai_detail(&self) -> &'static str {
         if self.responded {
-            course2md::tr!("AI 正在返回结果")
+            course2md::tr!("已收到 AI 响应")
         } else {
             course2md::tr!("等待 AI 服务返回结果")
         }

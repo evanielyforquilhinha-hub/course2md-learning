@@ -366,14 +366,6 @@ impl Desktop {
                 )
                 .child(
                     text(
-                        "default-ai-apply-scope",
-                        course2md::tr!("这些默认设置用于新任务；已提交的任务保留原有选项和模型。"),
-                    )
-                    .text_size(TEXT_SETTINGS_AUX)
-                    .text_color(color(GRAY)),
-                )
-                .child(
-                    text(
                         "default-ai-teaching-entry",
                         course2md::tr!(
                             "服务与模型在「服务与账号」中配置，添加课程时选择本次使用的服务。"
