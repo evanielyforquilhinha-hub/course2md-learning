@@ -2541,3 +2541,4 @@ AI 学习包已生成，可上传到支持 ZIP 和图片的 AI。	AI 学习包�
 笔记分类	笔记分类	Note category	筆記分類	ノートの分類
 文件位置 · {}	文件位置 · {}	File location · {}	檔案位置 · {}	保存先 · {}
 完成后自动保存阅读网页和 AI 学习包。	完成后自动保存阅读网页和 AI 学习包。	A reading page and AI learning package are saved automatically.	完成後自動儲存閱讀網頁和 AI 學習包。	閲覧ページと AI 学習パッケージを自動保存します。
+课程资料保存位置较深，Windows 未能写入任务记录。请选一个较短的课程资料目录，再重新转换。 / Windows could not write the task record at this long path. Choose a shorter course folder and retry the conversion.	课程资料保存位置较深，Windows 未能写入任务记录。请选一个较短的课程资料目录，再重新转换。	Windows could not write the task record at this long path. Choose a shorter course folder and retry the conversion.	課程資料路徑太長，Windows 無法寫入任務記錄。請選擇較短的路徑後重試。	保存先のパスが長く、Windows がタスクを記録できませんでした。短いパスを選んで再試行してください。

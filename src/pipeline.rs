@@ -45,9 +45,12 @@ pub async fn run(cfg: &PipelineConfig) -> Result<()> {
     // 本地视频先探时长：成功进 meta；失败不当 0 静默（merge 会失真），
     // 延迟到诊断作用域内返回，失败同样写 run.json
     let local_duration = if is_local {
-        Some(media::probe_duration(local).await.context(crate::tr!(
-            "无法探测本地视频时长 / Could not probe the local video duration"
-        )))
+        Some(match crate::error::require_cmd("ffprobe") {
+            Ok(()) => media::probe_duration(local).await.context(crate::tr!(
+                "无法探测本地视频时长 / Could not probe the local video duration"
+            )),
+            Err(error) => Err(error),
+        })
     } else {
         None
     };
@@ -213,7 +216,7 @@ async fn run_task_inner(
     let subtitle = if let Some(events) = &request.subtitle_events {
         Some(events.clone())
     } else if let Some(path) = &request.subtitle {
-        let content = std::fs::read_to_string(path).context(crate::tr!(
+        let content = crate::subtitle::read_subtitle_text(path).context(crate::tr!(
             "无法读取已选字幕 / Cannot read selected subtitles"
         ))?;
         Some(crate::subtitle::parse_subtitle(&content))
@@ -645,7 +648,7 @@ async fn subtitles(
     };
     match found {
         Some(file) => {
-            let content = std::fs::read_to_string(&file.path)
+            let content = crate::subtitle::read_subtitle_text(&file.path)
                 .context(crate::tr!("无法读取字幕文件 / Cannot read subtitle file"))?;
             let events = crate::subtitle::parse_subtitle(&content);
             execution::validate_events(&events)?;

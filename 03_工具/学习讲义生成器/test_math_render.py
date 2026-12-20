@@ -5,6 +5,14 @@ import unittest
 
 
 class MathTests(unittest.TestCase):
+    def test_formula_keys_preserve_first_use_and_display_mode(self):
+        sources = ['a $x$，b $$x$$，c $x$，d $y$', 'e $y$，f $x$']
+        with tempfile.TemporaryDirectory() as td:
+            renderer = self.m.MathRenderer(Path(td), sources)
+            self.assertEqual(list(renderer.output), [('x', False), ('x', True), ('y', False)])
+            self.assertEqual(renderer.text(sources[0]).count('class="formula-block"'), 1)
+            self.assertEqual(renderer.markdown(sources[0]), sources[0])
+
     def setUp(self):
         path=Path(__file__).with_name('math_render.py')
         self.assertTrue(path.exists(),'缺少数学排版模块，当前公式仍为纯文字')

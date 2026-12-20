@@ -4,8 +4,37 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+/// Opt the conversion executable into Win32 long paths. The desktop package
+/// manages its own Windows resources (including its existing window icon).
+fn windows_msvc_manifest() {
+    let relative = "native/windows/course2md.manifest";
+    println!("cargo:rerun-if-changed={relative}");
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
+        || std::env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
+    {
+        return;
+    }
+    let manifest = PathBuf::from(
+        std::env::var_os("CARGO_MANIFEST_DIR").expect("Cargo must set CARGO_MANIFEST_DIR"),
+    )
+    .join(relative);
+    assert!(
+        manifest.is_file(),
+        "missing Windows manifest: {}",
+        manifest.display()
+    );
+    // Binary-scoped arguments: no change to library tests or the desktop linker.
+    // Cargo passes each payload as one argument, including paths containing spaces.
+    println!("cargo:rustc-link-arg-bin=course2md=/MANIFEST:EMBED");
+    println!(
+        "cargo:rustc-link-arg-bin=course2md=/MANIFESTINPUT:{}",
+        manifest.display()
+    );
+}
+
 fn main() {
     emit_commit_hash();
+    windows_msvc_manifest();
     let target_os = std::env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_arch = std::env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
     let skip = std::env::var_os("COURSE2MD_NO_APPLE").is_some();

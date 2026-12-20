@@ -10,6 +10,63 @@ import sys
 
 
 class StudyTests(unittest.TestCase):
+    def test_checkpoints_bound_repeated_layout_work(self):
+        for total in (1, 2, 3, 4, 9, 86, 860, 8600):
+            rendered = [i for i in range(1, total + 1)
+                        if self.s.should_render_preview(i, total, False)]
+            self.assertEqual((rendered[0], rendered[-1]), (1, total))
+            self.assertLess(sum(rendered), 3 * total)
+        self.assertTrue(self.s.should_render_preview(7, 86, True))
+
+    def test_checkpoint_failure_resume_and_final_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            course = root / 'course'
+            course.mkdir()
+            (course / 'frame.png').write_bytes(b'synthetic')
+            self.s.write_json(course / 'document.json', {'schema': 1, 'sections': [
+                {'t': i, 'end': i + 1, 'image': 'frame.png',
+                 'speech': [{'start': i, 'end': i + 1, 'text': f'Page {i+1}'}]}
+                for i in range(6)]})
+            result = root / 'result.json'
+            progress = root / 'progress.json'
+            args = ['--course', str(course), '--limit', 'all', '--result-file', str(result),
+                    '--progress-file', str(progress)]
+            settings = {'outputs_root': str(root / 'out'), 'prompt_override': 'test',
+                        'native_llm': {'provider': 'ollama', 'model': 'offline'}}
+            layouts, calls = [], []
+            def reply(body):
+                calls.append(body)
+                if len(calls) == 6:
+                    raise RuntimeError('review interrupted')
+                return self.response()
+            original = self.s.render
+            def tracked(folder, records, model):
+                layouts.append(len(records))
+                original(folder, records, model)
+            def run():
+                with patch.object(self.s, 'load_settings', return_value=settings), \
+                     patch.object(self.s, 'http_client', return_value=reply), \
+                     patch.object(self.s, 'render', side_effect=tracked), \
+                     patch.object(self.s.sys, 'stdout', io.StringIO()):
+                    code = self.s.main(args)
+                data = json.loads(result.read_text(encoding='utf8'))
+                return code, Path(data['output_html'])
+            code, partial = run()
+            self.assertEqual((code, layouts, len(calls)), (1, [1, 2, 3], 6))
+            self.assertIn('review interrupted', partial.read_text(encoding='utf8'))
+            self.assertEqual(json.loads(progress.read_text(encoding='utf8'))['completed'], 2)
+            layouts.clear()
+            code, final = run()
+            self.assertEqual((code, layouts, len(calls)), (0, [1, 2, 4, 6], 13))
+            text = final.read_text(encoding='utf8')
+            self.assertNotIn('review interrupted', text)
+            self.assertEqual(text.count('<article id='), 6)
+            self.assertTrue((final.parent / 'assets/page-0006-0.jpg').is_file())
+            self.assertEqual(json.loads(progress.read_text(encoding='utf8'))['completed'], 6)
+            self.assertEqual(run(), (0, final))
+            self.assertEqual(len(calls), 13)
+
     def test_alignment_matches_strict_overlap_in_source_order(self):
         times=[1,2,2,4,7]
         events=[dict(start=a,end=b) for a,b in [(4,8),(0,1),(1,2),(1,9),(2,4),(0,3),(7,10),(10,11)]]
@@ -305,7 +362,7 @@ class StudyTests(unittest.TestCase):
                 {'t':10,'end':20,'image':'frame.png','speech':[]}]})
             units=self.s.load_course(p)
             self.assertEqual(len(units),1)
-            self.assertEqual(units[0]['images'][0]['path'],str(p/'frame.png'))
+            self.assertEqual(Path(units[0]['images'][0]['path']), p/'frame.png')
             self.assertIn('老师讲解',units[0]['text'])
 
     def test_native_current_pointer_must_stay_inside_course(self):

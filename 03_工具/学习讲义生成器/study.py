@@ -456,6 +456,15 @@ def http_client(settings):
     return call
 
 
+def should_render_preview(current, total, failed):
+    """Render complete or failed jobs, plus hidden snapshots at 1, 2, 4, 8, ...
+
+    Drafts, reviews and progress still checkpoint every unit. Re-rendering every
+    growing prefix would revisit N*(N+1)/2 pages; these checkpoints visit < 3*N.
+    """
+    return failed or current == total or (current > 0 and current & (current - 1) == 0)
+
+
 def render(folder, records, model):
     esc=lambda s:html.escape(str(s))
     math= MathRenderer(folder,list(strings([r for _,r,_ in records if r])))
@@ -719,8 +728,9 @@ def run(args,settings,progress=None):
         except Exception as exc:
             records.append((unit,None,{'error':str(exc)}));failed=True
             print('失败：'+str(exc),flush=True)
-        progress.emit('rendering')
-        render(folder,records,model)
+        if should_render_preview(i, len(units), failed):
+            progress.emit('rendering')
+            render(folder,records,model)
         if failed:
             progress.emit('failed')
             print('已停止后续调用。修复后重运行，成功单元会复用，避免重复计费。');break

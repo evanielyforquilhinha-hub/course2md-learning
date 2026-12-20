@@ -353,6 +353,31 @@ pub fn file_digest_cancellable(
     Ok(format!("{:x}", hash.finalize()))
 }
 
+// These two Win32 errors may reflect a path limit, but only give the path
+// suggestion when the actual failing task identity pathname is also long.
+#[cfg(windows)]
+fn explain_task_identity_write(path: &Path, error: anyhow::Error) -> anyhow::Error {
+    use std::os::windows::ffi::OsStrExt;
+    const ERROR_PATH_NOT_FOUND: i32 = 3;
+    const ERROR_FILENAME_EXCED_RANGE: i32 = 206;
+    let path_error = error.chain().any(|cause| {
+        cause
+            .downcast_ref::<std::io::Error>()
+            .is_some_and(|io| {
+                matches!(
+                    io.raw_os_error(),
+                    Some(ERROR_PATH_NOT_FOUND | ERROR_FILENAME_EXCED_RANGE)
+                )
+            })
+    });
+    if path_error && path.as_os_str().encode_wide().count() >= 260 {
+        return error.context(crate::tr!(
+            "课程资料保存位置较深，Windows 未能写入任务记录。请选一个较短的课程资料目录，再重新转换。 / Windows could not write the task record at this long path. Choose a shorter course folder and retry the conversion."
+        ));
+    }
+    error
+}
+
 /// A mismatch is evidence that this is a different task; preserve both old work and error.
 pub fn bind_work_dir(work_dir: &Path, binding: &serde_json::Value) -> Result<()> {
     std::fs::create_dir_all(work_dir)?;
@@ -374,7 +399,10 @@ pub fn bind_work_dir(work_dir: &Path, binding: &serde_json::Value) -> Result<()>
                 "此文件夹里有无法确认来源的旧进度，请换一个位置 / This folder contains earlier progress of unknown origin; choose another location"
             )
         );
-        crate::checkpoint::atomic_write(&path, &serde_json::to_vec_pretty(binding)?)?;
+        let result = crate::checkpoint::atomic_write(&path, &serde_json::to_vec_pretty(binding)?);
+        #[cfg(windows)]
+        let result = result.map_err(|error| explain_task_identity_write(&path, error));
+        result?;
     }
     Ok(())
 }
@@ -474,6 +502,34 @@ mod tests {
             std::fs::read_to_string(dir.path().join("asr.jsonl")).unwrap(),
             "saved result"
         );
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn task_identity_path_hint_is_specific_and_preserves_original_io_error() {
+        let long = PathBuf::from(format!(r"C:\{}\task-identity.json", "长".repeat(244)));
+        let short = PathBuf::from(r"C:\COURSE\task-identity.json");
+        for (path, code, has_hint) in [
+            (&long, 3, true),
+            (&long, 206, true),
+            (&short, 3, false),
+            (&long, 5, false),
+        ] {
+            let original = anyhow::Error::new(std::io::Error::from_raw_os_error(code))
+                .context("replace task identity");
+            let diagnosed = explain_task_identity_write(path, original);
+            let message = format!("{diagnosed:#}");
+            assert_eq!(
+                message.contains("较短的课程资料目录") || message.contains("shorter course folder"),
+                has_hint,
+                "{message}"
+            );
+            assert!(diagnosed.chain().any(|cause| {
+                cause
+                    .downcast_ref::<std::io::Error>()
+                    .is_some_and(|io| io.raw_os_error() == Some(code))
+            }));
+        }
     }
 
     #[test]

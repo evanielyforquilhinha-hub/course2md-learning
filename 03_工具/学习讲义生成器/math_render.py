@@ -70,7 +70,8 @@ def strings(value):
 class MathRenderer:
     def __init__(self,folder,texts):
         self.errors=[];self.output={};self.parts={}
-        requests=[];keys=[]
+        # Dict insertion order keeps KaTeX replies aligned with first occurrence.
+        requests={}
         for source in dict.fromkeys(texts):
             if CONTROL.search(source):
                 spans=[('error',source,False)]
@@ -78,18 +79,18 @@ class MathRenderer:
             self.parts[source]=spans
             for kind,tex,display in spans:
                 key=(tex,display)
-                if kind=='math' and key not in keys:
-                    keys.append(key);requests.append({'tex':tex,'display':display})
+                if kind=='math' and key not in requests:
+                    requests[key]={'tex':tex,'display':display}
         if requests:
             node=str(NODE) if NODE.is_file() else shutil.which('node')
             if not node:raise ValueError('本地公式排版需要Node运行时，未找到可用程序')
-            run=subprocess.run([node,str(BASE/'math-render.cjs')],input=json.dumps(requests,ensure_ascii=False),
+            run=subprocess.run([node,str(BASE/'math-render.cjs')],input=json.dumps(list(requests.values()),ensure_ascii=False),
                 text=True,encoding='utf-8',capture_output=True,timeout=45,
                 creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
             if run.returncode:raise ValueError('公式排版程序失败：'+run.stderr[:500])
             replies=json.loads(run.stdout)
-            if len(replies)!=len(keys):raise ValueError('公式排版结果数量不一致')
-            self.output=dict(zip(keys,replies))
+            if len(replies)!=len(requests):raise ValueError('公式排版结果数量不一致')
+            self.output=dict(zip(requests,replies))
         target=folder/'math';target.mkdir(parents=True,exist_ok=True)
         vendor=BASE/'vendor/katex'
         shutil.copy2(vendor/'dist/katex.min.css',target/'katex.min.css')
