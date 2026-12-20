@@ -13,6 +13,7 @@
 | 主题调色板 | 保留 `desktop/assets/themes/SOURCES.md` 与该目录下的许可证 |
 | 品牌图形 | 见 `desktop/assets/brands/SOURCES.md`，不因本项目采用 MIT 许可而视为自有品牌或获得背书 |
 | KaTeX | `03_工具/学习讲义生成器/vendor/katex`；随附原始 MIT LICENSE、package.json 和来源/完整性信息；字体及构建资源保持原有许可 |
+| Windows 私测包内嵌 Python 所带 OpenSSL | [3.5.9](https://github.com/openssl/openssl/tree/openssl-3.5.9) 的 libcrypto-3.dll、libssl-3.dll，Apache-2.0，完整原文见随包的 `许可与来源/LICENSE-openssl-3.5.9.txt` |
 | 其他 Rust 依赖 | 由 `Cargo.lock`、`desktop/Cargo.lock` 固定；各 crate 的版权与许可证继续适用 |
 
 本次仓库提交仅发布源码与必要的静态资源，不包含预编译的 FFmpeg、
