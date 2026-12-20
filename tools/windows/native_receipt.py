@@ -77,3 +77,29 @@ def verify_staged_artifacts(directory, expected):
     for name in NAMES:
         if sha(directory/name) != expected[name]:
             raise ValueError('待打包 EXE 与构建记录不一致：'+name)
+        check_build_paths(directory / name)
+
+
+# Include previously cached dependencies built outside the current checkout.
+# Only flag recognizable build and profile paths, not arbitrary drive letters.
+_BUILD_PATH = re.compile(
+    rb'(?<!http)(?<!htt)[a-z]:/+(?:users/+[^/\x00-\x1f]{1,128}/|'
+    rb'(?:[^\x00-\x1f]{1,768}?/+)?(?:\.cargo|\.rustup|\.deps|target|'
+    rb'course2md-custom|course2md-learning|\.course-native-build|\.course-native-project)/)',
+    re.IGNORECASE,
+)
+
+
+def check_build_paths(path):
+    """Check both narrow and UTF-16LE path strings without logging their contents."""
+    tail = b''
+    with path.open('rb') as stream:
+        while block := stream.read(1024 * 1024):
+            data = tail + block
+            tail = data[-4096:]
+            narrow = data.replace(b'\\', b'/')
+            wide = b':\x00/\x00' in narrow and any(
+                _BUILD_PATH.search(narrow[offset::2]) for offset in (0, 1)
+            )
+            if wide or _BUILD_PATH.search(narrow):
+                raise ValueError('检测到本机构建路径，请重映射路径并清空旧构建缓存后重新编译：' + path.name)

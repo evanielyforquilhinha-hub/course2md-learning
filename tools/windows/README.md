@@ -28,6 +28,7 @@ python -X utf8 -B tools/windows/smoke_portable.py "D:\Build\test\Course2MD-Windo
   打包另加 `--release-source-bundle`、`--native-build-receipt`、`--expected-receipt-sha256` 三项，
   其中最后一项由已审批的**构建作业交接**提供，不能按本地 EXE 重新编一个记录再计算。
   这是防止混装两个 EXE 或把旧 EXE 标作新源码的校验，不是证明二进制来自源码、签名或发布授权。
+  提供构建记录时还会扫描两个 EXE 内常见的用户目录与编译路径。命中后请在独立构建目录对源码和依赖统一使用 Rust 的 `--remap-path-prefix` 重新编译。仍需人工审核剩余字符串和附件。
   仅在本地测试时可以省略这三个参数。正式构建需要同时提供三项。
 - 对实际暂存的 CLI EXE，正式构建候选应给上述打包命令加 `--require-long-path-engine`。没有内嵌 longPathAware=true 的旧引擎只可私下用于回归，不能通过此门；读的是 EXE 资源，不执行 EXE。它单独不能证明长路径已可用，仍须做干净系统和短/长路径实跑，不改系统长路径开关作为修复。参考 [Microsoft 长路径说明](https://learn.microsoft.com/en-us/windows/win32/fileio/maximum-file-path-limitation)。
 - 从公开目标版本重新编译并与源清单对应。清理构建路径、个人资料和嵌入式调试信息，核查第三方授权、所需源代码交付、NOTICE 与相应构建配置，见 [许可范围](../../THIRD_PARTY_NOTICES.md)。不应直接发布本地调试包。
