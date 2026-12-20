@@ -1,3 +1,4 @@
 *.patch text eol=lf
 # Preserve upstream-generated KaTeX resources; do not rewrite their whitespace.
 03_工具/学习讲义生成器/vendor/** -whitespace
+00_立即体验.html text eol=lf

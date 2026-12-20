@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src blob:; base-uri 'none'; form-action 'none'; connect-src 'none'">
+<title>视频转笔记 · 字幕版</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4ef;color:#182923;font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif}
+main{max-width:1000px;margin:auto;padding:26px clamp(18px,5vw,58px) 60px}
+header,.row,.eyebrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #d4dad4;padding-bottom:18px}
+b{font-size:18px;letter-spacing:.03em}small,.muted{color:#52665e;font-size:14px}section{margin:28px 0}
+h1{margin:8px 0;font-size:clamp(27px,5vw,42px);letter-spacing:-.04em;line-height:1.3}p{margin:6px 0}
+.icon{width:33px;vertical-align:middle;margin-right:7px}
+.file,button,a{cursor:pointer;font:inherit;font-weight:600;border-radius:12px;padding:12px 17px;border:1px solid #b5c9bd;background:#fff;color:#135640}
+button:disabled{cursor:default;opacity:.55}button:not(:disabled):hover,.file:hover{border-color:#167052}
+.file:focus-within,button:focus-visible,a:focus-visible{outline:3px solid #e5ac4c;outline-offset:3px}
+.primary{color:white;background:#126447;border-color:#126447}.primary:hover{background:#0c543c}
+#form{background:#fff;border:1px solid #dde3dc;border-radius:22px;padding:clamp(14px,3vw,28px);box-shadow:0 8px 25px #1c483307}
+.pick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+.file{min-width:0;position:relative;background:#f7f9f5;border-style:dashed;border-width:1.5px;padding:19px}
+.file span{font-size:14px;font-weight:400;color:#4f6259;display:block;overflow-wrap:anywhere;margin-top:7px}
+.file input{position:absolute;opacity:0;inset:0;width:100%;cursor:pointer}
+#state{margin-top:16px;font-size:14px;overflow-wrap:anywhere;color:#365549}
+#state.bad{color:#a23115;font-weight:600}#save{display:inline-block;text-decoration:none}#save[hidden],button[hidden]{display:none}
+details{margin-top:18px}summary{cursor:pointer;font-weight:600;color:#23614b}
+details p{font-size:14px;margin:10px 0;color:#4a5c54}details a{padding:0;border:none;background:none}
+.note{border-left:4px solid #d5a33b;padding:0 0 0 15px;margin:25px 0 0}
+article{margin:20px auto 0;padding:20px;background:white;border-radius:16px;overflow-wrap:anywhere;break-inside:avoid}
+article img{display:block;max-width:100%;height:auto;margin:12px auto 15px;border-radius:8px}article p{white-space:pre-wrap}
+h2{font-size:22px;margin:18px 0 0;overflow-wrap:anywhere}time{font-variant-numeric:tabular-nums;font-weight:700;color:#167254}
+#vid{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;left:-10px}
+@media(max-width:560px){.pick{grid-template-columns:1fr}.file{padding:13px}.row>*{flex-grow:1;text-align:center}article{padding:13px}}
+</style>
+<main>
+<header><b><svg viewBox="0 0 36 36" class="icon" aria-hidden="true"><rect width="36" height="36" rx="10" fill="#126447"/><path d="M10 9h16v11H10z" stroke="#fff" fill="none" stroke-width="2"/><path d="m16 11 6 3.5-6 3.5Z" fill="#ffe0a0"/><path stroke="white" stroke-width="2" d="M10 25h16"/></svg>视频转笔记 · 字幕版</b><small>本机处理　/　不用账号</small></header>
+<section><h1>把课堂字幕变成笔记</h1>
+<p>选字幕就能生成文字笔记。再选同一节课的视频，就能配上截图。<strong>需要已有字幕。</strong></p></section>
+<div id="form">
+<div class="pick">
+<label class="file">① 选字幕 <span id="captionName">必选 · SRT 或 VTT</span><input type="file" id="caption" accept=".srt,.vtt"></label>
+<label class="file">② 选本地视频 <span id="videoName">可选 · 浏览器可播放的 MP4、WebM</span><input type="file" id="movie" accept="video/*,.mp4,.webm,.m4v,.mov"></label>
+</div>
+<div class="row"><button id="make" class="primary">生成笔记</button><button id="example">看一份示例</button><button id="clear">清空</button><a id="save" hidden>保存笔记</a></div>
+<div id="state" role="status" aria-live="polite">第一次用？点「看一份示例」，试试保存笔记。</div>
+</div>
+<details><summary>只有视频，没有字幕怎么办？</summary>
+<p>先从课程平台导出 SRT 或 VTT 字幕，再回来选择文件。这个版本不识别语音，不下载模型，也不上传视频。</p>
+<p>完整桌面版还在测试。<a rel="noopener noreferrer" target="_blank" href="https://github.com/evanielyforquilhinha-hub/course2md-learning/releases">查看发布进度</a></p></details>
+<video id="vid" playsinline muted preload="auto" aria-hidden="true"></video>
+<div id="result"></div>
+<details><summary>关于与开源许可</summary><p>基于 mizorewww/course2md 的独立二次开发。字幕版在当前浏览器离线运行。</p><pre style="white-space:pre-wrap">MIT License
+
+Copyright (c) 2026 mizorewww
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+</pre></details>
+</main>
+<script>
+'use strict';
+const $=id=>document.getElementById(id), video=$('vid');
+let downloadURL='',videoURL='',busy=false;
+const statusText=(s,bad=false)=>{$('state').textContent=s;$('state').className=bad?'bad':''};
+function drop(){
+  if(downloadURL)URL.revokeObjectURL(downloadURL);
+  downloadURL='';$('save').removeAttribute('href');$('save').hidden=true;
+  $('result').replaceChildren();
+}
+function clock(t){
+  const hh=Math.floor(t/3600),mm=Math.floor(t/60)%60,ss=Math.floor(t)%60;
+  return (hh?String(hh).padStart(2,'0')+':':'')+[mm,ss].map(x=>String(x).padStart(2,'0')).join(':');
+}
+function parseCaptions(src){
+  const time=/^(?:(\d{1,3}):)?(\d\d):(\d\d)[.,](\d{3})$/;
+  function seconds(x){
+    const m=time.exec(x);return m && Number(m[2])<60 && Number(m[3])<60 ?
+      (Number(m[1])||0)*3600 + Number(m[2])*60 + Number(m[3]) + Number(m[4])/1000:NaN
+  }
+  const rows=[];
+  for(const chunk of src.replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim().split(/\n[ \t]*\n+/)){
+    const lines=chunk.split('\n');
+    if(/^(?:NOTE|STYLE|REGION)(?:\s|$)/.test(lines[0]))continue;
+    const index=lines.findIndex(s=>s.includes('-->'));
+    if(index<0||index>1)continue;
+    const match=lines[index].trim().match(/^(\S+)\s+-->\s+(\S+)(?:\s+.*)?$/);
+    if(!match)continue;
+    const t=seconds(match[1]),end=seconds(match[2]);
+    const words=lines.slice(index+1).join('\n').replace(/<\/?(?:c|i|u|b|v|lang|ruby|rt)(?:[.\s][^<>]*)?>/gi,'').replace(/<\d[\d:.]*>/g,'').trim();
+    if(words&&Number.isFinite(t)&&end>t)rows.push({t,end,words});
+  }
+  if(!rows.length)throw new Error('没有读到有效时间轴。请选择含起止时间的 SRT / VTT，不是普通 TXT。');
+  return rows.sort((a,b)=>a.t-b.t);
+}
+function group(rows,interval){
+  const out=[];
+  for(const row of rows){
+    if(!out.length||row.t>=out[out.length-1].t+interval)out.push({t:row.t,items:[]});
+    out[out.length-1].items.push(row.words);
+  }
+  return out;
+}
+function mediaEvent(type,fn){
+  return new Promise((resolve,reject)=>{
+    const clean=()=>{clearTimeout(timer);video.removeEventListener(type,ok);video.removeEventListener('error',bad)};
+    const ok=()=>{clean();resolve()}, bad=()=>{clean();reject(new Error('视频读取失败。可换成浏览器可播放的 H.264 MP4，或只导入字幕。'))};
+    const timer=setTimeout(bad,12000);
+    video.addEventListener(type,ok);video.addEventListener('error',bad);
+    try{fn()}catch(e){bad()}
+  })
+}
+function put(parent,tag,s){
+  const el=document.createElement(tag); el.textContent=s;parent.append(el);return el
+}
+function finish(title,count,started,notice=''){
+  const css='body{max-width:880px;margin:auto;padding:20px;color:#142820;font:17px/1.75 system-ui,sans-serif;overflow-wrap:anywhere}h2{font-size:25px}time{color:#176750;font-weight:700}article{border-top:1px solid #ddd;padding:18px 0;break-inside:avoid}img{display:block;max-width:100%;height:auto;margin:10px 0}p{white-space:pre-wrap}';
+  const html='<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>课程笔记</title><style>'+css+'</style><body>'+$('result').innerHTML+'</body></html>';
+  downloadURL=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'}));
+  $('save').href=downloadURL;$('save').download=title.replace(/[\\/:*?"<>|]/g,'_').slice(0,72)+'-笔记.html';$('save').hidden=false;
+  $('save').focus();
+  statusText(notice+'共 '+count+' 段，耗时 '+((performance.now()-started)/1000).toFixed(2)+' 秒。点击「保存笔记」即可离线阅读。');
+}
+async function readCaptions(file){
+  const bytes=new Uint8Array(await file.arrayBuffer());
+  const encoding=bytes[0]===255&&bytes[1]===254?'utf-16le':
+    bytes[0]===254&&bytes[1]===255?'utf-16be':'utf-8';
+  try{return new TextDecoder(encoding,{fatal:true}).decode(bytes)}
+  catch{throw new Error('字幕编码无法识别，请用记事本另存为 UTF-8 后再试。')}
+}
+async function make(sample=false){
+  if(busy)return;
+  const started=performance.now(),cap=$('caption').files[0],movie=sample?null:$('movie').files[0];
+  if(!sample&&!cap){statusText('请先选择字幕文件。没有字幕时，需要桌面版的语音识别。',true);return}
+  busy=true;drop();for(const id of ['caption','movie','make','example','clear'])$(id).disabled=true;
+  try{
+    if(!sample&&cap.size>8*1024*1024)throw new Error('字幕文件超过 8 MB。请先分段，或改用桌面版。');
+    const src=sample?'1\n00:00:00,000 --> 00:00:06,000\n电阻和电容串联，输出取电容两端。\n\n2\n00:00:32,000 --> 00:00:38,000\n输入变化太快时，电容来不及充满，输出幅度就小了。':await readCaptions(cap);
+    if(src.includes('\0'))throw new Error('请选择 UTF-8 或带编码标记的 UTF-16 字幕。');
+    const rows=parseCaptions(src);
+    const interval=Math.max(30,Math.ceil(rows[rows.length-1].t/120)),pages=group(rows,interval);
+    const title=sample?'示例 · RC 低通滤波器':cap.name.replace(/\.[^.]+$/,'')||'课程';
+    if(movie){
+      statusText('正在读取视频…');videoURL=URL.createObjectURL(movie);
+      await mediaEvent('loadeddata',()=>{video.src=videoURL;video.load()});
+      if(!video.videoWidth||!Number.isFinite(video.duration)||video.duration<=0)throw new Error('视频时长不可用，请换一份本地视频。');
+      if(rows[rows.length-1].t>=video.duration)throw new Error('字幕起点超出视频时长，请核对视频和字幕是否配套。');
+    }
+    const canvas=document.createElement('canvas');
+    if(movie){canvas.width=Math.min(960,video.videoWidth);canvas.height=Math.round(canvas.width*video.videoHeight/video.videoWidth)}
+    const ctx=canvas.getContext('2d');
+    put($('result'),'h2',title);let bytes=0;
+    for(const [i,page] of pages.entries()){
+      statusText('正在整理 '+(i+1)+' / '+pages.length+'…');
+      const article=put($('result'),'article','');put(article,'time',clock(page.t));
+      if(movie||sample){
+        if(movie){
+          const t=Math.min(page.t+.1,Math.max(0,video.duration-.04));
+          if(Math.abs(video.currentTime-t)>.001)await mediaEvent('seeked',()=>{video.currentTime=t});
+          ctx.drawImage(video,0,0,canvas.width,canvas.height);
+        }else{
+          canvas.width=740;canvas.height=230;
+          ctx.fillStyle='#123d35';ctx.fillRect(0,0,740,230);
+          ctx.font='500 23px sans-serif';ctx.fillStyle='#d1eadd';ctx.fillText('RC / '+(i?'高频输入':'低频输入')+'   ·   示意',25,40);
+          for(let j=0;j<2;j++){
+            ctx.strokeStyle=j?'#f6bf5c':'#8dcbb8';ctx.lineWidth=4;ctx.beginPath();
+            for(let x=0;x<685;x++)ctx.lineTo(25+x,138-(j?(i?10:58):65)*Math.sin(x*(i?.080:.017)-(j?(i?1.42:.43):0)));ctx.stroke()
+          }
+          ctx.font='17px sans-serif';ctx.fillStyle='#8dcbb8';ctx.fillText('输入',560,38);ctx.fillStyle='#f6bf5c';ctx.fillText('输出',634,38);
+        }
+        const jpg=canvas.toDataURL('image/jpeg',.77);bytes+=jpg.length;
+        if(bytes>42*1024*1024)throw new Error('本次图片过多，请分段处理视频或改用桌面版。');
+        const pic=put(article,'img','');pic.src=jpg;pic.alt=sample?'波形示例':clock(page.t)+' 附近截图';
+      }
+      put(article,'p',page.items.join('\n'));
+    }
+    finish(title,pages.length,started,sample?'内置示例，不是你的文件。':movie?'每约 '+interval+' 秒一组。':'纯文字笔记。')
+  }catch(e){drop();statusText(e.message,true)}
+  finally{
+    if(videoURL){video.removeAttribute('src');video.load();URL.revokeObjectURL(videoURL);videoURL=''}
+    busy=false;for(const id of ['caption','movie','make','example','clear'])$(id).disabled=false;
+  }
+}
+function labels(){
+  drop();$('captionName').textContent=$('caption').files[0]?.name||'必选 · SRT 或 VTT';
+  $('videoName').textContent=$('movie').files[0]?.name||'可选 · 浏览器可播放的 MP4、WebM';
+  statusText(!$('caption').files.length?'请先选择 SRT 或 VTT 字幕。':$('movie').files.length?'每约 30 秒截一张图，长视频最多 121 张。':'现在可生成文字笔记。添加视频还可以配图。');
+}
+$('movie').onchange=$('caption').onchange=labels;
+$('make').onclick=()=>make();$('example').onclick=()=>make(true);
+$('clear').onclick=()=>{$('caption').value=$('movie').value='';labels()};
+</script>
+</html>

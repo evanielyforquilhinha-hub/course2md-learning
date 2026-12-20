@@ -4,7 +4,27 @@
 
 Course2MD Learning · Video to Notes & AI Study Guides
 
-[获取源码](#download) · [让 AI 帮我配置](#agent-setup) · [第一次使用](#first-use) · [开发文档](docs/DEVELOPMENT.md)
+<a id="download"></a>
+
+## 下载字幕版
+
+**[Windows x64 下载 EXE · 约 20 KB](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/captions-1.0.0/Course2MD-Captions.exe)**　 · 　[直接下载 HTML](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/captions-1.0.0/Course2MD-Captions.html)　 · 　[让 AI 帮我下载](#agent-setup)
+
+双击打开 → 选 SRT 或 VTT 字幕 → 可选同一节课的视频 → 生成并保存笔记。
+
+两种文件功能相同，选一个就够了。EXE 未签名，在默认浏览器打开本地页面。遇到系统拦截请选 HTML。无需安装、登录或下载模型。手上没文件？打开后点 **看一份示例**。
+
+**只有视频、没有字幕？** 当前下载版需要已有字幕。语音识别、在线链接和 AI 学习讲义属于完整桌面版，安装包还在测试。[查看版本区别和操作步骤](docs/INSTALL.md)
+
+已点绿色 Code 下载源码 ZIP？解压后双击 `00_立即体验.html` 就能试用字幕版。
+
+<a id="agent-setup"></a>
+
+### 复制给 AI 助手
+
+> 请按 https://github.com/evanielyforquilhinha-hub/course2md-learning/blob/main/AI_INSTALL.md 下载视频转笔记字幕版。只取成品并核对校验值，不编译、不安装依赖、不下载模型。完成后告诉我双击哪个文件。
+
+## 完整桌面版能做什么
 
 看课时听懂了，复习时却想不起老师在哪一页讲过？这个工具会从课程里
 提取画面，把字幕或讲课声音整理成文字。支持 Bilibili、YouTube 和本地
@@ -16,7 +36,7 @@ Course2MD Learning · Video to Notes & AI Study Guides
 
 ![从添加课程、整理图文到打开笔记复习的三步流程](docs/images/workflow.svg)
 
-## 它能帮你做什么？
+### 复习时怎么用
 
 - **把图和讲解放在一起。** 复习时，对照课堂画面看对应文字。
 - **少读一点废话。** 按需开启校对，修正识别错误、删掉无意义的语气词。
@@ -32,53 +52,21 @@ Course2MD Learning · Video to Notes & AI Study Guides
 
 *图片使用专门编写的合成内容，说明阅读方式，不是真实课程截图或实际 AI 生成结果。*
 
-<a id="download"></a>
 
-## 下载与开始
 
-**目前提供源码，尚未发布本修改版的安装包。** 下载 ZIP 是拿到代码，
-还需要准备环境、构建后才能运行。不会配环境，可以把下面的要求交给
-能操作本机终端的 AI 编程助手。
+## 一节课结束后，去哪找资料？
 
-| 你想怎么开始 | 从这里进入 |
-| --- | --- |
-| 让 AI 帮忙下载、配置 | [复制给 Agent 的要求](#agent-setup) |
-| 自己手动下载 | [下载源码 ZIP](https://github.com/evanielyforquilhinha-hub/course2md-learning/archive/refs/heads/main.zip)，解压后看 [下载与配置教程](docs/INSTALL.md) |
-| 用 PowerShell 或 Git 获取 | [查看命令和下一步](docs/INSTALL.md#commands) |
+导入时可以直接看到文件位置。分类只用来整理笔记库。完成后，打开课程文件夹里的「点击阅读」就能看图文笔记。想把截图和字幕交给自己的 AI 讲解，打开「发给AI讲解」里的 ZIP 即可。[学习包使用说明](docs/COURSE_MATERIALS.md)
 
-已经装好 Git？在你想存放项目的文件夹打开终端，运行：
+已经生成过讲义的课程，可从阅读页直接打开。校对时显示已发送的批次，等待服务返回期间不会把发送数算成完成数。
 
-```powershell
-git clone https://github.com/evanielyforquilhinha-hub/course2md-learning.git
-```
-
-看到新建的 `course2md-learning` 文件夹后，按 [构建与启动步骤](docs/DEVELOPMENT.md)
-继续。模型、FFmpeg 等运行依赖与个人账号配置，需要另外准备。
-
-<a id="agent-setup"></a>
-
-### 给 AI 编程助手的一段话
-
-复制下面这段话，发给能读写本地文件、运行终端命令的 AI 编程助手：
-
-```text
-请帮我在本机配置“视频转笔记”：
-https://github.com/evanielyforquilhinha-hub/course2md-learning
-先确认保存目录，在新目录下载源码，阅读 AGENTS.md、docs/INSTALL.md
-和 docs/DEVELOPMENT.md；按我的系统检查依赖、构建并用隔离配置启动。
-不要覆盖已有项目或导入私人账号资料，不要调用付费 AI。
-遇到需要我操作的步骤请说明；最后告诉我启动方法、文件位置，
-以及哪些步骤已实际验证。
-```
-
-普通网页聊天不能直接替你安装软件。完整的环境要求、手动步骤和常见
-问题在 [下载与配置教程](docs/INSTALL.md)。
+[交互改进与长课程性能测试](docs/UX_PERFORMANCE.md)
 
 <a id="first-use"></a>
 
 ## 第一次怎么用？
 
-程序启动后，按这三步操作：
+下面是桌面版流程。使用字幕版时，只需选字幕和本地视频，在页面内生成并保存笔记。
 
 ### 1. 添加一节课
 
@@ -137,7 +125,7 @@ API Key。先安装并登录 WorkBuddy，再在服务设置中选择它；模型
 
 ## 想了解更多？
 
-- [下载与配置教程](docs/INSTALL.md)：AI 协助、手动下载、PowerShell 和 Git 四种入口。
+- [下载与配置教程](docs/INSTALL.md)：两种文件怎么选、怎么下载和保存。
 - [开发、启动与测试](docs/DEVELOPMENT.md)：从源码构建程序的完整步骤。
 - [仓库目录说明](docs/REPOSITORY_GUIDE.md)：每个文件夹放什么，哪些资料不该提交。
 - [讲义工具说明](03_工具/学习讲义生成器/README.md)：教学模板、公式排版和测试。
