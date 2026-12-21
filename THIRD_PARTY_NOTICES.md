@@ -14,6 +14,9 @@
 | 品牌图形 | 见 `desktop/assets/brands/SOURCES.md`，不因本项目采用 MIT 许可而视为自有品牌或获得背书 |
 | KaTeX | `03_工具/学习讲义生成器/vendor/katex`；随附原始 MIT LICENSE、package.json 和来源/完整性信息；字体及构建资源保持原有许可 |
 | Windows 私测包内嵌 Python 所带 OpenSSL | [3.5.9](https://github.com/openssl/openssl/tree/openssl-3.5.9) 的 libcrypto-3.dll、libssl-3.dll，Apache-2.0，完整原文见随包的 `许可与来源/LICENSE-openssl-3.5.9.txt` |
+| sherpa-onnx（按需下载） | [k2-fsa/sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)，Apache-2.0；不内置于源码或基础包，仅在用户确认后按固定版本与 SHA-256 按需下载 |
+| SenseVoice Small 权重（按需下载） | [FunAudioLLM/SenseVoice](https://github.com/FunAudioLLM/SenseVoice) / `csukuangfj/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17`，仅在用户确认后按需下载并校验 SHA-256 |
+| whisper.cpp 与 Whisper 权重（可选） | [ggml-org/whisper.cpp](https://github.com/ggml-org/whisper.cpp)（MIT）；需用户另行安装 `whisper-cli`，模型权重仅在用户确认后按需下载并校验 SHA-256 |
 | 其他 Rust 依赖 | 由 `Cargo.lock`、`desktop/Cargo.lock` 固定；各 crate 的版权与许可证继续适用 |
 
 本次仓库提交仅发布源码与必要的静态资源，不包含预编译的 FFmpeg、

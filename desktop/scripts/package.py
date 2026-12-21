@@ -42,9 +42,42 @@ def run(*args):
 
 def copy_licenses(dest):
     shutil.copy2(PROJECT / "LICENSE", dest / "LICENSE")
+    for notice in ("NOTICE.md", "THIRD_PARTY_NOTICES.md"):
+        src = PROJECT / notice
+        if src.is_file():
+            shutil.copy2(src, dest / notice)
     shutil.copy2(ROOT / "assets/material/LICENSE", dest / "LICENSE-material-icons")
     shutil.copy2(ROOT / "assets/outline/LICENSE", dest / "LICENSE-lucide-icons")
     shutil.copytree(ROOT / "assets/themes/licenses", dest / "design-licenses", dirs_exist_ok=True)
+
+
+def copy_study_tool(dest):
+    """Bundle lightweight study-guide scripts and offline KaTeX (~1.75 MB) without tests or caches."""
+    src_root = PROJECT / "03_工具" / "学习讲义生成器"
+    if not src_root.is_dir():
+        return
+    out_root = dest / "03_工具" / "学习讲义生成器"
+    out_root.mkdir(parents=True, exist_ok=True)
+    for name in ("study.py", "math_render.py", "math-render.cjs", "prompt43.txt", "task.txt"):
+        src = src_root / name
+        if src.is_file():
+            shutil.copy2(src, out_root / name)
+    katex_src = src_root / "vendor" / "katex"
+    if katex_src.is_dir():
+        katex_out = out_root / "vendor" / "katex"
+        for rel in ("LICENSE", "package.json", "provenance.json", "dist/katex.js", "dist/katex.min.css"):
+            f = katex_src / rel
+            if f.is_file():
+                dst = katex_out / rel
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(f, dst)
+        fonts_src = katex_src / "dist" / "fonts"
+        if fonts_src.is_dir():
+            fonts_out = katex_out / "dist" / "fonts"
+            fonts_out.mkdir(parents=True, exist_ok=True)
+            for font in fonts_src.iterdir():
+                if font.is_file() and font.suffix.lower() in (".ttf", ".woff", ".woff2"):
+                    shutil.copy2(font, fonts_out / font.name)
 
 
 def notarize(path, key_path, key_id, issuer):
@@ -196,12 +229,14 @@ def main():
     if system == "Windows":
         verify_windows_icon(binaries / "course2md-desktop.exe")
     copy_licenses(base)
+    copy_study_tool(base)
     shutil.copy2(PROJECT / "readme.md", base / "README.md")
     # A development archive follows main and must not claim the previous release
     # revisions. Release builds have already checked this snapshot against the lock.
     (base / "sources.lock.json").write_text(json.dumps(revisions, indent=2) + "\n")
     if system == "Darwin":
         copy_licenses(resources)
+        copy_study_tool(resources)
         shutil.copy2(base / "sources.lock.json", resources / "sources.lock.json")
         identity = "-" if args.app_only else os.environ.get("APPLE_SIGNING_IDENTITY", "-")
         signed = identity != "-"

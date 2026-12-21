@@ -14,7 +14,7 @@ Course2MD Learning · Video to Notes & AI Study Guides
 
 两种文件功能相同，选一个就够了。EXE 未签名，在默认浏览器打开本地页面。遇到系统拦截请选 HTML。无需安装、登录或下载模型。手上没文件？打开后点 **看一份示例**。
 
-**只有视频、没有字幕？** 当前下载版需要已有字幕。语音识别、在线链接和 AI 学习讲义属于完整桌面版，安装包还在测试。[查看版本区别和操作步骤](docs/INSTALL.md)
+**只有视频、没有字幕？** 当前字幕版（`captions-1.0.0`）需要已有字幕。如果你需要无字幕本地语音识别（默认推荐轻量 **SenseVoice**，按需确认后下载，可选 Whisper / Qwen3）、Bilibili / YouTube 链接导入、图文/纯文字切换和 AI 学习讲义，可在 [Releases](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases) 下载完整桌面预览版（`v2.0.0-rc.12`，未签名，需系统安装 FFmpeg）。[查看版本区别和操作步骤](docs/INSTALL.md)
 
 已点绿色 Code 下载源码 ZIP？解压后双击 `00_立即体验.html` 就能试用字幕版。
 

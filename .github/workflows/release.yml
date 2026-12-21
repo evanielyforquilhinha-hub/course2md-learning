@@ -69,6 +69,8 @@ jobs:
           key: ${{ matrix.target }}
 
       - name: Build
+        env:
+          RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=.
         run: cargo build --release --locked --target ${{ matrix.target }}
 
       - name: Collect binary
@@ -124,6 +126,8 @@ jobs:
       - uses: ./.github/actions/desktop-deps
       # Tag builds package the locked inputs; pull-request desktop tests are not implied here.
       - name: Build CLI engine and desktop app
+        env:
+          RUSTFLAGS: --remap-path-prefix=${{ github.workspace }}=.
         run: |
           cargo build --release --locked
           cargo build --release --locked --manifest-path desktop/Cargo.toml
