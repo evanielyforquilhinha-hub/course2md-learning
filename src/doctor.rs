@@ -122,6 +122,29 @@ pub fn run() -> Result<()> {
             crate::error::install_hint("llama.cpp")
         )),
     }
+    let default_root = crate::config::model_dir_from(None);
+    if let Some(runtime) = crate::sherpa::resolve_runtime(&default_root) {
+        let label = match runtime {
+            crate::sherpa::SherpaRuntime::OfflineCli(path) => path.display().to_string(),
+            crate::sherpa::SherpaRuntime::PythonWorker { python, .. } => {
+                format!("Python sherpa_onnx ({})", python.display())
+            }
+        };
+        check(&mut out, true, "sensevoice", &format!("  {label}"));
+    } else {
+        out.push(
+            "- sensevoice  未安装 sherpa-onnx 运行库（可在模型管理中按需安装） / sherpa-onnx runtime not installed (install on demand in Model Management)"
+                .into(),
+        );
+    }
+    if let Some(bin) = crate::whisper::find_whisper_cli(&default_root) {
+        check(&mut out, true, "whisper", &format!("  {}", bin.display()));
+    } else {
+        out.push(
+            "- whisper  未安装 whisper-cli（仅 Whisper Small/Base 需要） / whisper-cli not installed (only needed for Whisper Small/Base)"
+                .into(),
+        );
+    }
     if cfg!(target_os = "linux") {
         let device = Path::new(crate::npu::NPU_DEVICE_PATH).exists();
         out.push(if device {

@@ -50,6 +50,17 @@ struct Receipt {
 }
 
 pub fn inspect(provider: AsrProvider, model: &str, root: &Path) -> Result<LocalModelStatus> {
+    inspect_with_links(provider, model, root, &[])
+}
+
+/// Inspect cache status for `provider`/`model`, also consulting known common directories
+/// and explicitly linked external directories (never scanning whole disks).
+pub fn inspect_with_links(
+    provider: AsrProvider,
+    model: &str,
+    root: &Path,
+    linked_dirs: &[PathBuf],
+) -> Result<LocalModelStatus> {
     let home = crate::config::home_dir().unwrap_or_else(crate::config::cache_dir);
     let apple_base = ["QWEN3_CACHE_DIR", "QWEN3_ASR_CACHE_DIR"]
         .into_iter()
@@ -73,10 +84,12 @@ pub fn inspect(provider: AsrProvider, model: &str, root: &Path) -> Result<LocalM
                 .unwrap_or_else(|| home.join(".cache/huggingface"))
                 .join("hub")
         });
-    Ok(with_receipt(inspect_at(
+    let extra = super::extra_search_dirs(root, linked_dirs);
+    Ok(with_receipt(inspect_at_with_extras(
         provider,
         model,
         root,
+        &extra,
         &apple_base,
         &hf_base,
     )?))
@@ -184,6 +197,17 @@ pub fn inspect_at(
     apple_base: &Path,
     hf_base: &Path,
 ) -> Result<LocalModelStatus> {
+    inspect_at_with_extras(provider, model, root, &[], apple_base, hf_base)
+}
+
+pub fn inspect_at_with_extras(
+    provider: AsrProvider,
+    model: &str,
+    root: &Path,
+    extra_dirs: &[PathBuf],
+    apple_base: &Path,
+    hf_base: &Path,
+) -> Result<LocalModelStatus> {
     let mut parts = Vec::new();
     let canonical = match crate::config::canonical_model(provider, model) {
         Ok(model) if provider != AsrProvider::Api => model,
@@ -203,17 +227,55 @@ pub fn inspect_at(
     };
     let model = canonical.as_str();
     match provider {
-        AsrProvider::Cpu | AsrProvider::Gpu => {
-            let files = super::llama_paths(root);
-            let path = files.model.parent().unwrap().to_path_buf();
-            let mut missing = Vec::new();
-            for file in [&files.model, &files.mmproj] {
-                if !super::file_complete(file) {
-                    missing.push(file.file_name().unwrap().to_string_lossy().into_owned());
+        AsrProvider::Cpu | AsrProvider::Gpu => match model {
+            crate::config::SENSEVOICE_MODEL => {
+                let files = crate::sherpa::resolve_model_files(root, extra_dirs)
+                    .unwrap_or_else(|| crate::sherpa::default_model_files(root));
+                let mut missing = Vec::new();
+                if !crate::sherpa::model_file_complete(&files.model) {
+                    missing.push(crate::sherpa::SENSEVOICE_MODEL_FILE.to_owned());
                 }
+                if !crate::sherpa::tokens_file_complete(&files.tokens) {
+                    missing.push(crate::sherpa::SENSEVOICE_TOKENS_FILE.to_owned());
+                }
+                parts.push(cache_part("SenseVoice (ONNX int8)", files.dir, missing)?);
             }
-            parts.push(cache_part("Qwen3-ASR 1.7B Q8_0", path, missing)?);
-        }
+            "whisper-small" | "whisper-base" => {
+                let spec = crate::whisper::model_spec(model).expect("whisper spec");
+                let resolved = crate::whisper::resolve_model_path(root, extra_dirs, model);
+                let (path, missing) = match resolved {
+                    Some(file) => (
+                        file.parent().unwrap_or(root).to_path_buf(),
+                        Vec::new(),
+                    ),
+                    None => {
+                        let default_file = crate::whisper::default_model_path(root, model)
+                            .unwrap_or_else(|| root.join("whisper").join(spec.filename));
+                        (
+                            default_file.parent().unwrap_or(root).to_path_buf(),
+                            vec![spec.filename.to_owned()],
+                        )
+                    }
+                };
+                parts.push(cache_part(
+                    crate::config::model_label(model),
+                    path,
+                    missing,
+                )?);
+            }
+            _ => {
+                let files = super::resolve_llama_paths(root, extra_dirs)
+                    .unwrap_or_else(|| super::llama_paths(root));
+                let path = files.model.parent().unwrap().to_path_buf();
+                let mut missing = Vec::new();
+                for file in [&files.model, &files.mmproj] {
+                    if !super::file_complete(file) {
+                        missing.push(file.file_name().unwrap().to_string_lossy().into_owned());
+                    }
+                }
+                parts.push(cache_part("Qwen3-ASR 1.7B Q8_0", path, missing)?);
+            }
+        },
         AsrProvider::Coreml => {
             for part in apple_parts(model).unwrap_or(&[]) {
                 parts.push(apple_part(

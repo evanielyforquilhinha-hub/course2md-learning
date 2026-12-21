@@ -47,6 +47,7 @@ fn request(root: &Path, source: &Path) -> Request {
         }]),
         config,
         allow_unauthenticated_asr: false,
+        allow_model_download: false,
         work_dir: root.join("work"),
         course_dir: root.join("course"),
         control_path: None,

@@ -848,6 +848,85 @@ pub fn sidecar_subtitle(video: &Path) -> Option<SubtitleFetch> {
     crate::subtitle::sidecar_subtitle(video).map(|path| SubtitleFetch { path, auto: false })
 }
 
+/// 纯文字模式：优先下载独立音轨到 `dest`，跳过视频画面以显著节省流量与耗时。
+pub async fn download_audio(url: &str, dest: &Path, verbose: bool) -> Result<()> {
+    ensure!(
+        !dest.exists(),
+        crate::tr!(
+            "音频位置已有未校验的文件 / An unverified file already exists at the audio location"
+        )
+    );
+    if let Some(p) = dest.parent() {
+        tokio::fs::create_dir_all(p).await?;
+    }
+    let tmp: PathBuf = dest.with_extension("m4a.part");
+    let mut last_err = None;
+    let mut next_delay = None;
+    let mut bilibili_412_retries = 0;
+    for attempt in 0..DOWNLOAD_ATTEMPTS {
+        crate::dispatch::check_control()?;
+        if attempt > 0 {
+            tracing::warn!(attempt, "音轨下载失败，正在重试 / Retrying audio download");
+            let delay = next_delay.unwrap_or(DOWNLOAD_RETRY_DELAY);
+            tokio::select! {
+                _ = tokio::time::sleep(delay) => {}
+                e = crate::dispatch::watch_control() => return Err(e),
+            }
+        }
+        let mut cmd = Command::new(crate::ytdlp::program());
+        let _cookies = crate::auth::configure_ytdlp(cmd.as_std_mut(), url)?;
+        ytdlp_base(&mut cmd).args([
+            "-f",
+            "ba[ext=m4a]/ba/b",
+            "--no-playlist",
+            "--no-part",
+            "--newline",
+            "--progress-template",
+            "download:[C2MD] %(progress.downloaded_bytes)s %(progress.total_bytes)s %(progress.total_bytes_estimate)s",
+            "-o",
+        ]);
+        cmd.arg(&tmp);
+        if verbose {
+            cmd.arg("-v");
+        }
+        let outcome = tokio::select! {
+            status = run_download(ytdlp_url(&mut cmd, url)) => {
+                status.map_err(|e| crate::auth::with_bilibili_login_tip(url, e))
+            }
+            e = crate::dispatch::watch_control() => return Err(e),
+        };
+        match outcome {
+            Ok(()) => {
+                anyhow::ensure!(
+                    tmp.is_file(),
+                    "{}",
+                    crate::tr!("未找到下载的音轨（期望 {}）", tmp.display())
+                );
+                tokio::fs::rename(&tmp, dest).await?;
+                return Ok(());
+            }
+            Err(e) => {
+                if e.downcast_ref::<Bilibili412>().is_some() {
+                    match bilibili_retry_delay_steps(bilibili_412_retries) {
+                        Some(delay) => {
+                            bilibili_412_retries += 1;
+                            next_delay = Some(delay);
+                        }
+                        None => return Err(bilibili_hint(e)),
+                    }
+                } else if is_deterministic_download_error(&format!("{e:#}")) {
+                    return Err(e);
+                } else {
+                    next_delay = None;
+                }
+                last_err = Some(e);
+            }
+        }
+    }
+    Err(last_err
+        .unwrap_or_else(|| anyhow::anyhow!(crate::tr!("音轨下载失败 / Audio download failed"))))
+}
+
 /// 下载视频到 `dest`（默认 1080p 上限，mp4 合并）。
 /// 调用方先处理已有文件（校验或归档）：这里绝不把未校验的旧文件当作下载结果。
 pub async fn download(url: &str, dest: &Path, max_height: u32, verbose: bool) -> Result<()> {

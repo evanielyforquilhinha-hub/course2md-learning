@@ -165,6 +165,11 @@ pub fn run_bounded(
     cmd.stdin(Stdio::null())
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
     let mut child = ManagedChild::spawn(name, cmd)?;
     let status = child.wait_within(timeout).map_err(|_| {
         anyhow::anyhow!(

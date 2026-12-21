@@ -719,6 +719,11 @@ async fn run_prepared(
     progress::stage("subtitle", "start");
     let selected = subtitles(cfg, is_local, input).await?;
     progress::stage("subtitle", "done");
+    let selected_model = cfg
+        .asr_model
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(config::DEFAULT_ASR_MODEL);
     if selected.is_none() {
         let (require_key, allow_environment) = match credentials {
             Credentials::Cli => (true, true),
@@ -727,39 +732,67 @@ async fn run_prepared(
             } => (!allow_unauthenticated_asr, false),
         };
         cfg.validate_asr_with_auth(require_key, allow_environment)?;
-        if !matches!(
-            cfg.provider,
-            config::AsrProvider::Coreml | config::AsrProvider::Api | config::AsrProvider::Npu
-        ) {
-            crate::error::require_cmd("llama-server")?;
+        match config::model_engine(cfg.provider, selected_model) {
+            config::LocalEngine::Llama => crate::error::require_cmd("llama-server")?,
+            config::LocalEngine::SherpaOnnx => {
+                if !crate::sherpa::runtime_available(&cfg.model_dir) && !cfg.allow_model_download {
+                    anyhow::bail!(crate::tr!(
+                        "缺少 SenseVoice 识别运行库（sherpa-onnx），请先在模型管理中确认安装 / SenseVoice runtime (sherpa-onnx) is missing; install it in Model Management first"
+                    ));
+                }
+            }
+            config::LocalEngine::WhisperCpp => {
+                if !crate::whisper::runtime_available(&cfg.model_dir) {
+                    anyhow::bail!(crate::tr!(
+                        "缺少 Whisper 识别程序 whisper-cli，请安装 whisper.cpp 或改用 SenseVoice / whisper-cli is missing; install whisper.cpp or switch to SenseVoice"
+                    ));
+                }
+            }
+            config::LocalEngine::Coreml
+            | config::LocalEngine::Npu
+            | config::LocalEngine::Api => {}
         }
     }
-    crate::error::require_cmd("ffmpeg")?;
-    crate::error::require_cmd("ffprobe")?;
-    if !is_local {
+    let needs_media_download = !is_local && (!cfg.text_only || selected.is_none());
+    if !cfg.text_only || selected.is_none() {
+        crate::error::require_cmd("ffmpeg")?;
+        crate::error::require_cmd("ffprobe")?;
+    }
+    if needs_media_download {
         crate::error::require_ytdlp()?;
     }
     if selected.is_none() && cfg.provider != config::AsrProvider::Api {
         progress::stage("model/prepare", "start");
-        crate::models::ensure_cache(
+        crate::models::ensure_cache_authorized(
             cfg.provider,
-            cfg.asr_model
-                .as_deref()
-                .unwrap_or(config::DEFAULT_ASR_MODEL),
+            selected_model,
             &cfg.model_dir,
+            &cfg.linked_model_dirs,
+            cfg.allow_model_download,
         )
         .await?;
         progress::stage("model/prepare", "done");
     }
     meta.save(&cfg.meta_path())?;
+    let audio_only_download = cfg.text_only && !is_local && selected.is_none();
     let media_path = if is_local {
         PathBuf::from(&cfg.url)
+    } else if audio_only_download {
+        cfg.out_dir.join("media-audio.m4a")
     } else {
         cfg.media_path()
     };
-    let media_existed = !is_local && prepare_cached_media_async(cfg).await?;
+    let media_existed = if !needs_media_download {
+        true
+    } else if audio_only_download {
+        let marker = cfg.out_dir.join("media-audio.sha256");
+        let (path_c, marker_c) = (media_path.clone(), marker);
+        blocking(move || verified_file(&path_c, &marker_c)).await?
+    } else {
+        prepare_cached_media_async(cfg).await?
+    };
     crate::dispatch::check_control()?;
-    if !is_local && !media_existed {
+    if needs_media_download && !media_existed {
         anyhow::ensure!(
             !cfg.no_download,
             crate::tr!(
@@ -767,14 +800,28 @@ async fn run_prepared(
             )
         );
         progress::stage("download", "start");
-        fetch::download(
-            &cfg.url,
-            &media_path,
-            cfg.max_height,
-            tracing::enabled!(tracing::Level::DEBUG),
-        )
-        .await?;
-        save_file_digest_async(media_path.clone(), cfg.out_dir.join("media.sha256")).await?;
+        if audio_only_download {
+            if media_path.exists() {
+                let _ = std::fs::remove_file(&media_path);
+            }
+            fetch::download_audio(
+                &cfg.url,
+                &media_path,
+                tracing::enabled!(tracing::Level::DEBUG),
+            )
+            .await?;
+            save_file_digest_async(media_path.clone(), cfg.out_dir.join("media-audio.sha256"))
+                .await?;
+        } else {
+            fetch::download(
+                &cfg.url,
+                &media_path,
+                cfg.max_height,
+                tracing::enabled!(tracing::Level::DEBUG),
+            )
+            .await?;
+            save_file_digest_async(media_path.clone(), cfg.out_dir.join("media.sha256")).await?;
+        }
         progress::stage("download", "done");
     }
     crate::dispatch::check_control()?;
@@ -783,9 +830,13 @@ async fn run_prepared(
     // 被 dropped 的分支由 kill_on_drop 清理其子进程
     let (frames_result, transcript_result) = tokio::join!(
         async {
-            tokio::select! {
-                r = cached_frames(cfg, &media_path) => r,
-                e = crate::dispatch::watch_control() => Err(e),
+            if cfg.text_only {
+                Ok(Vec::new())
+            } else {
+                tokio::select! {
+                    r = cached_frames(cfg, &media_path) => r,
+                    e = crate::dispatch::watch_control() => Err(e),
+                }
             }
         },
         async {
@@ -834,18 +885,23 @@ async fn run_prepared(
             }
         }
     );
-    let frames = match frames_result {
-        Ok(frames) if !frames.is_empty() => {
-            outcomes.screenshots = Outcome::succeeded();
-            frames
-        }
-        Ok(_) => {
-            outcomes.screenshots = Outcome::failed(crate::tr!(NO_SCREENSHOTS));
-            Vec::new()
-        }
-        Err(error) => {
-            outcomes.screenshots = Outcome::from_error(&error);
-            Vec::new()
+    let frames = if cfg.text_only {
+        outcomes.screenshots = Outcome::not_requested();
+        Vec::new()
+    } else {
+        match frames_result {
+            Ok(frames) if !frames.is_empty() => {
+                outcomes.screenshots = Outcome::succeeded();
+                frames
+            }
+            Ok(_) => {
+                outcomes.screenshots = Outcome::failed(crate::tr!(NO_SCREENSHOTS));
+                Vec::new()
+            }
+            Err(error) => {
+                outcomes.screenshots = Outcome::from_error(&error);
+                Vec::new()
+            }
         }
     };
     let transcript = match transcript_result {
@@ -1446,6 +1502,9 @@ mod tests {
             max_speech: 20.0,
             formats: vec![c::OutputFormat::Md],
             model_dir: dir.clone(),
+            linked_model_dirs: Vec::new(),
+            allow_model_download: false,
+            text_only: false,
             keep_video: true,
             no_download: true,
             resume: false,

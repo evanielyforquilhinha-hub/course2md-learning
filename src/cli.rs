@@ -177,6 +177,21 @@ pub struct RunOpts {
     #[arg(help_heading = "语音识别 / Speech recognition")]
     pub model_dir: Option<PathBuf>,
 
+    /// 允许在缺少本地识别模型时自动下载 / Allow downloading missing local speech models
+    #[arg(long)]
+    #[arg(help_heading = "语音识别 / Speech recognition")]
+    pub allow_model_download: bool,
+
+    /// 纯文字笔记（优先独立音轨，不提取视频截图）/ Text-only notes (prefer audio track, skip slide screenshots)
+    #[arg(long)]
+    #[arg(help_heading = "输入与输出 / Input and output")]
+    pub text_only: bool,
+
+    /// 图文笔记（保留视频画面并提取截图，默认）/ Illustrated notes with slide screenshots (default)
+    #[arg(long, conflicts_with = "text_only")]
+    #[arg(help_heading = "输入与输出 / Input and output")]
+    pub no_text_only: bool,
+
     /// 保留下载的视频 / Keep the downloaded video
     #[arg(long)]
     #[arg(help_heading = "输入与输出 / Input and output")]

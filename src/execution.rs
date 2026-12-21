@@ -81,6 +81,9 @@ pub struct Request {
     pub config: ConfigFile,
     #[serde(default)]
     pub allow_unauthenticated_asr: bool,
+    /// 是否已获得用户明确授权在缺模型时下载；默认 false，避免任务运行中静默下载模型。
+    #[serde(default)]
+    pub allow_model_download: bool,
     pub work_dir: PathBuf,
     pub course_dir: PathBuf,
     /// Reserved for the cooperative pause/cancel protocol; never sent as argv.
@@ -206,6 +209,7 @@ impl Request {
             crate::options::resolve(self.source.clone(), &Default::default(), &self.config)?;
         cfg.out_dir = self.work_dir.clone();
         cfg.out_root = self.course_dir.clone();
+        cfg.allow_model_download = self.allow_model_download;
         // Recovery is a task invariant, not a configurable preference.
         cfg.resume = true;
         // Never enter Apple's model-choice prompt.

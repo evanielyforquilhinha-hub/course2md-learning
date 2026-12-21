@@ -4,8 +4,11 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 
 // —— 内置默认值（唯一来源）：options.rs 的合并与 settings.rs 的展示统一引用这里 ——
-/// 默认本地识别模型（canonical id）。
+/// 默认本地识别模型（canonical id，保留向后兼容）。
 pub const DEFAULT_ASR_MODEL: &str = "qwen3-1.7b";
+/// 新装中文用户推荐的轻量本地识别模型（约 228 MiB，纯 CPU 极速）。
+pub const SENSEVOICE_MODEL: &str = "sensevoice";
+pub const RECOMMENDED_NEW_LOCAL_MODEL: &str = SENSEVOICE_MODEL;
 /// SSIM 画面相似度阈值（越高越敏感、截图越多）
 pub const DEFAULT_SIMILARITY: f64 = 0.85;
 /// 画面采样间隔（秒）
@@ -145,10 +148,43 @@ pub struct LocalModel {
     pub note: &'static str,
 }
 
+/// 具体本地模型的底层推理引擎（同一 Cpu/Gpu 识别方式可对应不同模型运行库）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LocalEngine {
+    Llama,
+    SherpaOnnx,
+    WhisperCpp,
+    Coreml,
+    Npu,
+    Api,
+}
+
+/// 判定给定识别方式与模型对应的底层推理引擎（唯一事实源）。
+pub fn model_engine(provider: AsrProvider, model: &str) -> LocalEngine {
+    match provider {
+        AsrProvider::Coreml => LocalEngine::Coreml,
+        AsrProvider::Npu => LocalEngine::Npu,
+        AsrProvider::Api => LocalEngine::Api,
+        AsrProvider::Cpu | AsrProvider::Gpu => {
+            let canonical = canonical_model(provider, model).unwrap_or_else(|_| model.to_owned());
+            match canonical.as_str() {
+                SENSEVOICE_MODEL => LocalEngine::SherpaOnnx,
+                "whisper-small" | "whisper-base" => LocalEngine::WhisperCpp,
+                _ => LocalEngine::Llama,
+            }
+        }
+    }
+}
+
 const QWEN3_1_7B: LocalModel = LocalModel {
     id: DEFAULT_ASR_MODEL,
     label: "Qwen3 1.7B",
-    note: "（推荐，下载约 2.3GB / Recommended, ~2.3GB）",
+    note: "（术语最准，下载约 2.4GB / Highest accuracy, ~2.4GB）",
+};
+const SENSEVOICE: LocalModel = LocalModel {
+    id: SENSEVOICE_MODEL,
+    label: "SenseVoice",
+    note: "（新装推荐，约 230MB，CPU 快速 / Recommended for new installs, ~230MB, fast on CPU）",
 };
 const QWEN3_0_6B: LocalModel = LocalModel {
     id: "qwen3-0.6b",
@@ -168,18 +204,30 @@ const WHISPER_TINY: LocalModel = LocalModel {
 const WHISPER_BASE: LocalModel = LocalModel {
     id: "whisper-base",
     label: "Whisper Base",
-    note: "",
+    note: "（极轻量多语种，约 57MB / Lightweight multilingual, ~57MB）",
 };
 const WHISPER_SMALL: LocalModel = LocalModel {
     id: "whisper-small",
     label: "Whisper Small",
-    note: "",
+    note: "（多语种均衡，约 181MB / Balanced multilingual, ~181MB）",
 };
+
+const ALL_LOCAL_MODELS: &[LocalModel] = &[
+    SENSEVOICE,
+    QWEN3_1_7B,
+    QWEN3_0_6B,
+    WHISPER,
+    WHISPER_TINY,
+    WHISPER_BASE,
+    WHISPER_SMALL,
+];
 
 /// 每种本地后端可选的模型（第一项为默认）。云端后端没有本地模型。
 pub fn local_models(provider: AsrProvider) -> &'static [LocalModel] {
     match provider {
-        AsrProvider::Gpu | AsrProvider::Cpu => &[QWEN3_1_7B],
+        AsrProvider::Gpu | AsrProvider::Cpu => {
+            &[QWEN3_1_7B, SENSEVOICE, WHISPER_SMALL, WHISPER_BASE]
+        }
         AsrProvider::Coreml => &[QWEN3_1_7B, QWEN3_0_6B, WHISPER],
         AsrProvider::Npu => &[
             QWEN3_1_7B,
@@ -195,7 +243,7 @@ pub fn local_models(provider: AsrProvider) -> &'static [LocalModel] {
 
 /// 模型展示名；未知 id（如自定义仓库）原样返回。
 pub fn model_label(id: &str) -> &str {
-    local_models(AsrProvider::Npu)
+    ALL_LOCAL_MODELS
         .iter()
         .find(|model| model.id == id)
         .map_or(id, |model| model.label)
@@ -213,6 +261,9 @@ fn model_alias(lower: &str) -> Option<&'static str> {
         | "qwen3-asr-1.7b"
         | "qwen3-1.7b-gguf"
         | "qwen3-asr-1.7b-q8_0.gguf" => QWEN3_1_7B.id,
+        "sensevoice" | "sense-voice" | "sense_voice" | "sensevoice-small" | "sense" => {
+            SENSEVOICE.id
+        }
         "0.6" | "0.6b" | "qwen3-0.6b" | "qwen3-asr-0.6b" => QWEN3_0_6B.id,
         "whisper"
         | "whisper-large-v3-turbo"
@@ -221,8 +272,8 @@ fn model_alias(lower: &str) -> Option<&'static str> {
         | "turbo"
         | "large" => WHISPER.id,
         "tiny" | "whisper-tiny" => WHISPER_TINY.id,
-        "base" | "whisper-base" => WHISPER_BASE.id,
-        "small" | "whisper-small" => WHISPER_SMALL.id,
+        "base" | "whisper-base" | "ggml-base-q5_1.bin" => WHISPER_BASE.id,
+        "small" | "whisper-small" | "ggml-small-q5_1.bin" => WHISPER_SMALL.id,
         _ => return None,
     })
 }
@@ -337,6 +388,15 @@ pub struct PipelineConfig {
     pub max_speech: f32,
     pub formats: Vec<OutputFormat>,
     pub model_dir: PathBuf,
+    /// 用户手选关联的外部模型目录（仅读取，解除关联时不删除磁盘文件）。
+    #[serde(default)]
+    pub linked_model_dirs: Vec<PathBuf>,
+    /// 是否允许在缺模型时自动下载；桌面任务默认 false，必须用户明确确认后才下载。
+    #[serde(default)]
+    pub allow_model_download: bool,
+    /// 纯文字笔记模式：优先下载独立音轨并跳过视频截图；图文模式保留视频画面。
+    #[serde(default)]
+    pub text_only: bool,
     pub keep_video: bool,
     pub no_download: bool,
     /// 断点续跑：跳过输出目录中已完成的 ASR chunk
@@ -842,6 +902,9 @@ mod tests {
             max_speech: DEFAULT_MAX_SPEECH,
             formats: vec![OutputFormat::Md],
             model_dir: "/tmp/m".into(),
+            linked_model_dirs: Vec::new(),
+            allow_model_download: false,
+            text_only: false,
             keep_video: false,
             no_download: false,
             resume: false,

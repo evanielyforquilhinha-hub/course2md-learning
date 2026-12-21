@@ -79,7 +79,7 @@ impl EmptyTripwire {
 /// 出现非空结果（或正常收尾）才批量落账。并行路径结果乱序到达也安全：
 /// 乱序只改变 pending 的相对顺序，批量落账全部写同一空文本，checkpoint 内容一致。
 #[derive(Default)]
-struct EmptyResultTracker {
+pub(crate) struct EmptyResultTracker {
     tripwire: EmptyTripwire,
     pending_empty: Vec<(f64, f64)>,
 }
@@ -87,7 +87,7 @@ struct EmptyResultTracker {
 impl EmptyResultTracker {
     /// 处理一个 chunk 的转写结果：非空结果落账，空结果缓冲。
     /// Err = 需要中止（熔断触发或 checkpoint 写盘失败），错误原样上抛。
-    fn record_outcome(
+    pub(crate) fn record_outcome(
         &mut self,
         cp: &mut crate::checkpoint::Checkpoint,
         start: f64,
@@ -109,7 +109,7 @@ impl EmptyResultTracker {
 
     /// 正常收尾：把缓冲的空结果（真实静音）落 checkpoint，避免静音 chunk 反复重跑。
     /// 出错（含熔断）时调用方不得调用本方法——pending 必须随任务失败丢弃。
-    fn finish(self, cp: &mut crate::checkpoint::Checkpoint) -> Result<()> {
+    pub(crate) fn finish(self, cp: &mut crate::checkpoint::Checkpoint) -> Result<()> {
         let mut this = self;
         this.flush_pending(cp)
     }
@@ -216,7 +216,66 @@ pub async fn run(cfg: &PipelineConfig, wav: &std::path::Path) -> Result<Vec<Tran
             ));
         }
     }
-    // 剩余 Gpu/Cpu 走 llama-server（Metal/CUDA/Vulkan/CPU）
+    // 剩余 Gpu/Cpu 按模型路由到 SenseVoice / Whisper / llama-server
+    let selected_model = cfg
+        .asr_model
+        .as_deref()
+        .filter(|s| !s.trim().is_empty())
+        .unwrap_or(crate::config::DEFAULT_ASR_MODEL);
+    let canonical = crate::config::canonical_model(cfg.provider, selected_model)?;
+    let extra_dirs = crate::models::extra_search_dirs(&cfg.model_dir, &cfg.linked_model_dirs);
+
+    match crate::config::model_engine(cfg.provider, &canonical) {
+        crate::config::LocalEngine::SherpaOnnx => {
+            crate::models::ensure_cache_authorized(
+                cfg.provider,
+                &canonical,
+                &cfg.model_dir,
+                &cfg.linked_model_dirs,
+                cfg.allow_model_download,
+            )
+            .await?;
+            let files = crate::sherpa::resolve_model_files(&cfg.model_dir, &extra_dirs)
+                .context(crate::tr!(
+                    "未找到完整的 SenseVoice 模型文件 / Complete SenseVoice model files were not found"
+                ))?;
+            let id = AsrIdentity::new("sherpa", &canonical, cfg.max_speech);
+            let model_dir = cfg.model_dir.clone();
+            let threads = cfg.threads;
+            let max_speech = cfg.max_speech;
+            let wav = wav.to_path_buf();
+            return run_with_cp(cfg, &id, move |cp| {
+                crate::sherpa::run(&files, &model_dir, &wav, threads, max_speech, cp)
+            })
+            .await;
+        }
+        crate::config::LocalEngine::WhisperCpp => {
+            crate::models::ensure_cache_authorized(
+                cfg.provider,
+                &canonical,
+                &cfg.model_dir,
+                &cfg.linked_model_dirs,
+                cfg.allow_model_download,
+            )
+            .await?;
+            let model_path = crate::whisper::resolve_model_path(&cfg.model_dir, &extra_dirs, &canonical)
+                .context(crate::tr!(
+                    "未找到完整的 Whisper 模型文件 / Complete Whisper model files were not found"
+                ))?;
+            let id = AsrIdentity::new("whisper", &canonical, cfg.max_speech);
+            let model_dir = cfg.model_dir.clone();
+            let use_gpu = cfg.provider == AsrProvider::Gpu;
+            let threads = cfg.threads;
+            let max_speech = cfg.max_speech;
+            let wav = wav.to_path_buf();
+            return run_with_cp(cfg, &id, move |cp| {
+                crate::whisper::run(&model_path, &model_dir, &wav, use_gpu, threads, max_speech, cp)
+            })
+            .await;
+        }
+        _ => {}
+    }
+
     let offload = OffloadOpts {
         provider: cfg.provider,
         gpu_layers: cfg.gpu_layers,
@@ -224,7 +283,16 @@ pub async fn run(cfg: &PipelineConfig, wav: &std::path::Path) -> Result<Vec<Tran
     };
     let threads = cfg.threads;
     let max_speech = cfg.max_speech;
-    let llama = crate::models::ensure_llama_or_download(&cfg.model_dir).await?;
+    crate::models::ensure_cache_authorized(
+        cfg.provider,
+        &canonical,
+        &cfg.model_dir,
+        &cfg.linked_model_dirs,
+        cfg.allow_model_download,
+    )
+    .await?;
+    let llama = crate::models::resolve_llama_paths(&cfg.model_dir, &extra_dirs)
+        .unwrap_or_else(|| crate::models::llama_paths(&cfg.model_dir));
     // CPU/GPU paths share the same concrete GGUF model identity.
     let id = AsrIdentity::new(
         "llama",

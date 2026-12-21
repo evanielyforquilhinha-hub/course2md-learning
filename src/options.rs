@@ -99,6 +99,14 @@ pub fn resolve(
             .or_else(|| d.formats.clone())
             .unwrap_or_else(default_formats),
         model_dir: config::model_dir_from(opts.model_dir.as_deref().or(d.model_dir.as_deref())),
+        linked_model_dirs: d
+            .linked_model_dirs
+            .iter()
+            .cloned()
+            .map(config::expand_tilde)
+            .collect(),
+        allow_model_download: opts.allow_model_download,
+        text_only: config::resolve_flag(opts.text_only, opts.no_text_only, d.text_only, false),
         keep_video: config::resolve_flag(opts.keep_video, opts.no_keep_video, d.keep_video, false),
         no_download: opts.no_download || d.no_download.unwrap_or(false),
         resume: config::resolve_flag(opts.resume, opts.no_resume, d.resume, true),

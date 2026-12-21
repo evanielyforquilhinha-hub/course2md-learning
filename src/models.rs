@@ -10,12 +10,234 @@
 //! ```
 
 use anyhow::{Context, Result};
+use sha2::{Digest, Sha256};
 use std::fs;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
 #[path = "model_status.rs"]
 pub mod status;
+
+/// 模型按需安装的透明说明（优缺点、实际需下载量、来源与去向）。
+#[derive(Debug, Clone)]
+pub struct ModelInstallPlan {
+    pub id: &'static str,
+    pub label: &'static str,
+    pub pros: &'static str,
+    pub cons: &'static str,
+    pub source: String,
+    pub destination: PathBuf,
+    pub model_download_bytes: u64,
+    pub runtime_download_bytes: u64,
+    pub total_download_bytes: u64,
+    pub found_dir: Option<PathBuf>,
+    pub is_external: bool,
+}
+
+/// 有限的常见模型目录与用户手选目录（绝不全盘扫描）。
+pub fn extra_search_dirs(primary_root: &Path, linked_dirs: &[PathBuf]) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    let mut push_unique = |path: PathBuf| {
+        if path != primary_root && !dirs.contains(&path) && path.is_dir() {
+            dirs.push(path);
+        }
+    };
+    for dir in linked_dirs {
+        push_unique(dir.clone());
+    }
+    // 标准系统缓存目录
+    let default_cache = crate::config::cache_dir().join("models");
+    push_unique(default_cache);
+    if let Some(home) = crate::config::home_dir() {
+        push_unique(home.join(".cache").join("course2md").join("models"));
+    }
+    #[cfg(windows)]
+    if let Some(local_app_data) = std::env::var_os("LOCALAPPDATA") {
+        push_unique(
+            PathBuf::from(local_app_data)
+                .join("course2md")
+                .join("models"),
+        );
+    }
+    // 便携版相对缓存目录（不写死任何用户路径）
+    if let Ok(exe) = std::env::current_exe()
+        && let Some(dir) = exe.parent()
+    {
+        for rel in [
+            "models",
+            "../models",
+            "../../07_模型与缓存/cache/course2md/models",
+        ] {
+            push_unique(dir.join(rel));
+        }
+    }
+    dirs
+}
+
+/// 在主模型目录及已知外部目录中查找已就绪的 Qwen3-ASR GGUF 模型。
+pub fn resolve_llama_paths(root: &Path, extra_dirs: &[PathBuf]) -> Option<LlamaAsr> {
+    let check_dir = |dir: &Path| -> Option<LlamaAsr> {
+        for candidate in [
+            dir.join(format!("llama-{LLAMA_MODEL_SLUG}")),
+            dir.to_path_buf(),
+        ] {
+            let p = LlamaAsr {
+                model: candidate.join(LLAMA_MODEL_FILE),
+                mmproj: candidate.join(LLAMA_MMPROJ_FILE),
+            };
+            if file_complete(&p.model) && file_complete(&p.mmproj) {
+                return Some(p);
+            }
+        }
+        None
+    };
+    if let Some(found) = check_dir(root) {
+        return Some(found);
+    }
+    for dir in extra_dirs {
+        if let Some(found) = check_dir(dir) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// 推荐本地识别模型：优先复用已就绪的千问（Qwen3 1.7B），新装中文用户暂荐 SenseVoice。
+/// 返回 `(canonical_model_id, reused_qwen)`。
+pub fn recommend_local_model(root: &Path, linked_dirs: &[PathBuf]) -> (&'static str, bool) {
+    let extras = extra_search_dirs(root, linked_dirs);
+    if resolve_llama_paths(root, &extras).is_some() {
+        return (crate::config::DEFAULT_ASR_MODEL, true);
+    }
+    (crate::config::RECOMMENDED_NEW_LOCAL_MODEL, false)
+}
+
+/// 计算指定本地模型的按需安装计划（优缺点、来源、去向、扣除已有文件后的实际需下载量）。
+pub fn install_plan(model: &str, root: &Path, linked_dirs: &[PathBuf]) -> ModelInstallPlan {
+    let base = hf_base(current_hf_endpoint());
+    let extras = extra_search_dirs(root, linked_dirs);
+    match model {
+        crate::config::SENSEVOICE_MODEL => {
+            let found = crate::sherpa::resolve_model_files(root, &extras);
+            let default_files = crate::sherpa::default_model_files(root);
+            let mut model_bytes = 0u64;
+            if found.is_none() {
+                if !crate::sherpa::model_file_complete(&default_files.model) {
+                    model_bytes += crate::sherpa::SENSEVOICE_MODEL_BYTES;
+                }
+                if !crate::sherpa::tokens_file_complete(&default_files.tokens) {
+                    model_bytes += crate::sherpa::SENSEVOICE_TOKENS_BYTES;
+                }
+            }
+            let runtime_bytes = if crate::sherpa::runtime_available(root) {
+                0
+            } else {
+                crate::sherpa::platform_runtime_asset()
+                    .map(|a| a.bytes)
+                    .unwrap_or(0)
+            };
+            let found_dir = found.as_ref().map(|f| f.dir.clone());
+            let is_external = found_dir
+                .as_ref()
+                .is_some_and(|dir| !dir.starts_with(root));
+            ModelInstallPlan {
+                id: crate::config::SENSEVOICE_MODEL,
+                label: "SenseVoice",
+                pros: crate::tr!("轻量快速（约 230MB，纯 CPU 极速，内存约 400MB），中文与中英混合表现稳定"),
+                cons: crate::tr!("极少数专业生僻术语略逊于 2.4GB 千问模型"),
+                source: format!("{base}/{}", crate::sherpa::SENSEVOICE_REPO),
+                destination: found_dir.clone().unwrap_or(default_files.dir),
+                model_download_bytes: model_bytes,
+                runtime_download_bytes: runtime_bytes,
+                total_download_bytes: model_bytes + runtime_bytes,
+                found_dir,
+                is_external,
+            }
+        }
+        "whisper-small" => {
+            let spec = crate::whisper::model_spec("whisper-small").expect("spec");
+            let found = crate::whisper::resolve_model_path(root, &extras, "whisper-small");
+            let model_bytes = if found.is_some() { 0 } else { spec.bytes };
+            let found_dir = found.as_ref().and_then(|f| f.parent().map(Path::to_path_buf));
+            let is_external = found_dir
+                .as_ref()
+                .is_some_and(|dir| !dir.starts_with(root));
+            ModelInstallPlan {
+                id: "whisper-small",
+                label: "Whisper Small",
+                pros: crate::tr!("多语种识别均衡（约 181MB），适合英文与多语课程"),
+                cons: crate::tr!("中文专业术语准确度弱于 SenseVoice/千问，且需要 whisper-cli"),
+                source: format!("{base}/{}", crate::whisper::WHISPER_REPO),
+                destination: found_dir
+                    .clone()
+                    .unwrap_or_else(|| root.join("whisper")),
+                model_download_bytes: model_bytes,
+                runtime_download_bytes: 0,
+                total_download_bytes: model_bytes,
+                found_dir,
+                is_external,
+            }
+        }
+        "whisper-base" => {
+            let spec = crate::whisper::model_spec("whisper-base").expect("spec");
+            let found = crate::whisper::resolve_model_path(root, &extras, "whisper-base");
+            let model_bytes = if found.is_some() { 0 } else { spec.bytes };
+            let found_dir = found.as_ref().and_then(|f| f.parent().map(Path::to_path_buf));
+            let is_external = found_dir
+                .as_ref()
+                .is_some_and(|dir| !dir.starts_with(root));
+            ModelInstallPlan {
+                id: "whisper-base",
+                label: "Whisper Base",
+                pros: crate::tr!("体积最小（约 57MB），适合极低配置电脑快速试用多语种"),
+                cons: crate::tr!("中文专业课术语识别率较低，且需要 whisper-cli"),
+                source: format!("{base}/{}", crate::whisper::WHISPER_REPO),
+                destination: found_dir
+                    .clone()
+                    .unwrap_or_else(|| root.join("whisper")),
+                model_download_bytes: model_bytes,
+                runtime_download_bytes: 0,
+                total_download_bytes: model_bytes,
+                found_dir,
+                is_external,
+            }
+        }
+        _ => {
+            let found = resolve_llama_paths(root, &extras);
+            let default_files = llama_paths(root);
+            let mut model_bytes = 0u64;
+            if found.is_none() {
+                if !file_complete(&default_files.model) {
+                    model_bytes += 1_900_000_000;
+                }
+                if !file_complete(&default_files.mmproj) {
+                    model_bytes += 500_000_000;
+                }
+            }
+            let found_dir = found
+                .as_ref()
+                .and_then(|f| f.model.parent().map(Path::to_path_buf));
+            let is_external = found_dir
+                .as_ref()
+                .is_some_and(|dir| !dir.starts_with(root));
+            ModelInstallPlan {
+                id: crate::config::DEFAULT_ASR_MODEL,
+                label: "Qwen3 1.7B",
+                pros: crate::tr!("中文课程与专业术语准确率最高，已验证稳定"),
+                cons: crate::tr!("体积较大（约 2.4GB），需要 llama-server，纯 CPU 较慢，建议配独显"),
+                source: format!("{base}/ggml-org/Qwen3-ASR-1.7B-GGUF"),
+                destination: found_dir.clone().unwrap_or_else(|| {
+                    default_files.model.parent().unwrap().to_path_buf()
+                }),
+                model_download_bytes: model_bytes,
+                runtime_download_bytes: 0,
+                total_download_bytes: model_bytes,
+                found_dir,
+                is_external,
+            }
+        }
+    }
+}
 
 fn unsupported_model(status: &status::LocalModelStatus) -> anyhow::Error {
     let available = crate::config::local_models(status.provider)
@@ -53,7 +275,7 @@ async fn fetch_model(
 ) -> Result<()> {
     use crate::config::AsrProvider;
     match provider {
-        AsrProvider::Cpu | AsrProvider::Gpu => download_models(root).await,
+        AsrProvider::Cpu | AsrProvider::Gpu => download_cpu_gpu_model(model, root).await,
         AsrProvider::Coreml => {
             #[cfg(apple_native)]
             {
@@ -95,14 +317,16 @@ async fn fetch_model(
     }
 }
 
-/// Retrieve missing local model files before a large media download. Cached weights are
-/// loaded by the later transcription stage; subtitle-only work never calls this function.
-pub async fn ensure_cache(
+/// Check model readiness and only download when explicitly authorized (`allow_download = true`).
+/// Subtitle-only runs never call this function.
+pub async fn ensure_cache_authorized(
     provider: crate::config::AsrProvider,
     model: &str,
     root: &Path,
+    linked_dirs: &[PathBuf],
+    allow_download: bool,
 ) -> Result<()> {
-    let status = status::inspect(provider, model, root)?;
+    let status = status::inspect_with_links(provider, model, root, linked_dirs)?;
     if !status.can_prepare {
         return Err(unsupported_model(&status));
     }
@@ -112,7 +336,26 @@ pub async fn ensure_cache(
     ) {
         return Ok(());
     }
+    if !allow_download {
+        let plan = install_plan(&status.model, root, linked_dirs);
+        anyhow::bail!(
+            "尚未安装本地识别模型「{}」（需下载约 {} MB），且当前任务未授权自动下载。请先在模型管理中确认下载，或关联已有模型目录，或改用已有字幕/云端服务。 / Local speech model \"{}\" is not installed (~{} MB) and automatic download is not authorized; confirm download in Model Management, link an existing model folder, or use subtitles/cloud ASR.",
+            plan.label,
+            plan.total_download_bytes / 1_048_576,
+            plan.label,
+            plan.total_download_bytes / 1_048_576,
+        );
+    }
     fetch_model(provider, &status.model, root, CoremlMode::Cache).await
+}
+
+/// Retrieve missing local model files when explicitly invoked by a preparation flow.
+pub async fn ensure_cache(
+    provider: crate::config::AsrProvider,
+    model: &str,
+    root: &Path,
+) -> Result<()> {
+    ensure_cache_authorized(provider, model, root, &[], true).await
 }
 
 /// Prepare the exact selected backend without sending course content or changing settings.
@@ -252,6 +495,140 @@ fn mirror_hint() -> String {
     }
 }
 
+/// 下载指定 Cpu/Gpu 模型（支持 SenseVoice、Qwen3 1.7B、Whisper Small/Base）。
+pub async fn download_cpu_gpu_model(model: &str, root: &Path) -> Result<()> {
+    match model {
+        crate::config::SENSEVOICE_MODEL => download_sensevoice(root).await,
+        "whisper-small" | "whisper-base" => download_whisper_model(model, root).await,
+        _ => download_models(root).await,
+    }
+}
+
+/// 下载并校验 SenseVoice 模型，并在本机缺少 sherpa-onnx 运行时时按需安装官方原生运行库。
+pub async fn download_sensevoice(root: &Path) -> Result<()> {
+    fs::create_dir_all(root)?;
+    let _download_lock = crate::runtime::lock_file(&root.join(".download.lock"))?;
+    let files = crate::sherpa::default_model_files(root);
+    let base = hf_base(current_hf_endpoint());
+    let model_url = format!(
+        "{base}/{}/resolve/main/{}",
+        crate::sherpa::SENSEVOICE_REPO,
+        crate::sherpa::SENSEVOICE_MODEL_FILE
+    );
+    let tokens_url = format!(
+        "{base}/{}/resolve/main/{}",
+        crate::sherpa::SENSEVOICE_REPO,
+        crate::sherpa::SENSEVOICE_TOKENS_FILE
+    );
+    let (model_res, tokens_res) = tokio::join!(
+        download_file_verified(
+            &model_url,
+            &files.model,
+            crate::sherpa::SENSEVOICE_MODEL_FILE,
+            Some(crate::sherpa::SENSEVOICE_MODEL_SHA256),
+            crate::sherpa::model_file_complete,
+        ),
+        download_file_verified(
+            &tokens_url,
+            &files.tokens,
+            crate::sherpa::SENSEVOICE_TOKENS_FILE,
+            Some(crate::sherpa::SENSEVOICE_TOKENS_SHA256),
+            crate::sherpa::tokens_file_complete,
+        ),
+    );
+    model_res.with_context(mirror_hint)?;
+    tokens_res.with_context(mirror_hint)?;
+
+    if !crate::sherpa::runtime_available(root)
+        && let Some(asset) = crate::sherpa::platform_runtime_asset()
+    {
+        install_sherpa_runtime(root, asset).await?;
+    }
+    anyhow::ensure!(
+        crate::sherpa::model_file_complete(&files.model)
+            && crate::sherpa::tokens_file_complete(&files.tokens),
+        crate::tr!("SenseVoice 模型校验不完整，请重试 / SenseVoice model verification incomplete; please retry")
+    );
+    Ok(())
+}
+
+async fn install_sherpa_runtime(
+    root: &Path,
+    asset: crate::sherpa::SherpaRuntimeAsset,
+) -> Result<()> {
+    let runtime_dir = crate::sherpa::managed_runtime_dir(root);
+    fs::create_dir_all(&runtime_dir)?;
+    let archive_path = runtime_dir.join(asset.filename);
+    download_file_verified(
+        asset.url,
+        &archive_path,
+        asset.filename,
+        Some(asset.sha256),
+        |p| p.is_file() && fs::metadata(p).is_ok_and(|m| m.len() == asset.bytes),
+    )
+    .await
+    .context(crate::tr!(
+        "SenseVoice 运行库下载失败，请检查网络后重试 / Failed to download SenseVoice runtime; check network and retry"
+    ))?;
+
+    let target = runtime_dir.clone();
+    let archive = archive_path.clone();
+    tokio::task::spawn_blocking(move || -> Result<()> {
+        let mut cmd = std::process::Command::new("tar");
+        cmd.args(["-xjf"])
+            .arg(&archive)
+            .arg("-C")
+            .arg(&target);
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            cmd.creation_flags(0x08000000);
+        }
+        let out = crate::runtime::run_bounded("tar", &mut cmd, std::time::Duration::from_secs(180))?;
+        anyhow::ensure!(
+            out.status.success(),
+            "解压 SenseVoice 运行库失败：{0} / Failed to extract SenseVoice runtime: {0}",
+            crate::error::tail_lines(&out.stderr, 5)
+        );
+        let _ = fs::remove_file(&archive);
+        let _ = fs::remove_file(archive.with_extension("manifest.json"));
+        Ok(())
+    })
+    .await
+    .context(crate::tr!("解压运行库任务中断 / Runtime extraction task interrupted"))??;
+
+    anyhow::ensure!(
+        crate::sherpa::find_offline_cli(root).is_some(),
+        crate::tr!("解压完成但未找到 sherpa-onnx-offline 可执行文件 / Extraction finished but sherpa-onnx-offline was not found")
+    );
+    Ok(())
+}
+
+/// 下载并校验 Whisper GGML 模型（whisper-small / whisper-base）。
+pub async fn download_whisper_model(model_id: &str, root: &Path) -> Result<()> {
+    let spec = crate::whisper::model_spec(model_id)
+        .with_context(|| format!("不支持的 Whisper 模型 / Unsupported Whisper model: {model_id}"))?;
+    fs::create_dir_all(root)?;
+    let _download_lock = crate::runtime::lock_file(&root.join(".download.lock"))?;
+    let dest = crate::whisper::default_model_path(root, model_id).unwrap();
+    let base = hf_base(current_hf_endpoint());
+    let url = format!(
+        "{base}/{}/resolve/main/{}",
+        crate::whisper::WHISPER_REPO,
+        spec.filename
+    );
+    download_file_verified(
+        &url,
+        &dest,
+        spec.filename,
+        Some(spec.sha256),
+        crate::whisper::model_file_complete,
+    )
+    .await
+    .with_context(mirror_hint)?;
+    Ok(())
+}
+
 /// 下载 llama.cpp Qwen3-ASR GGUF。
 pub async fn download_models(root: &Path) -> Result<()> {
     fs::create_dir_all(root)?;
@@ -298,7 +675,17 @@ impl std::fmt::Display for PermanentHttp {
 impl std::error::Error for PermanentHttp {}
 
 async fn download_file(url: &str, dest: &Path, label: &str) -> Result<()> {
-    if dest.is_file() && file_complete(dest) {
+    download_file_verified(url, dest, label, None, file_complete).await
+}
+
+async fn download_file_verified(
+    url: &str,
+    dest: &Path,
+    label: &str,
+    expected_sha256: Option<&str>,
+    is_complete: impl Fn(&Path) -> bool,
+) -> Result<()> {
+    if dest.is_file() && is_complete(dest) {
         tracing::info!(label, "skip existing");
         return Ok(());
     }
@@ -318,11 +705,11 @@ async fn download_file(url: &str, dest: &Path, label: &str) -> Result<()> {
     let url = url.to_string();
     let dest = dest.to_path_buf();
     let label = label.to_string();
+    let expected_sha256 = expected_sha256.map(str::to_owned);
     let stage = format!("model/{label}");
     crate::progress::stage(&stage, "start");
     tokio::task::spawn_blocking(move || -> Result<()> {
-        // 只设连接/读超时，不设整体超时：2.4GB 大文件下完为止，
-        // 读超时 10 分钟无数据视为挂起
+        // 只设连接/读超时，不设整体超时：大文件下完为止，读超时 10 分钟无数据视为挂起
         let agent = ureq::AgentBuilder::new()
             .timeout_connect(std::time::Duration::from_secs(30))
             .timeout_read(std::time::Duration::from_secs(600))
@@ -338,10 +725,9 @@ async fn download_file(url: &str, dest: &Path, label: &str) -> Result<()> {
                     ?wait,
                     "下载失败，稍后重试 / Download failed; retrying shortly"
                 );
-                std::thread::sleep(wait);
-                crate::dispatch::check_control()?;
+                crate::runtime::interruptible_sleep(wait)?;
             }
-            match download_once(&agent, &url, &tmp, &dest, &label) {
+            match download_once_verified(&agent, &url, &tmp, &dest, &label, expected_sha256.as_deref()) {
                 Ok(()) => return Ok(()),
                 Err(e) => {
                     // 确定性 HTTP 错误（4xx≠429）与取消不再重试
@@ -368,13 +754,25 @@ async fn download_file(url: &str, dest: &Path, label: &str) -> Result<()> {
     Ok(())
 }
 
-/// 单次下载尝试：成功时原子落盘 dest 并写 manifest；失败保留 .part 供排查。
+#[cfg(test)]
 fn download_once(
     agent: &ureq::Agent,
     url: &str,
     tmp: &Path,
     dest: &Path,
     label: &str,
+) -> Result<()> {
+    download_once_verified(agent, url, tmp, dest, label, None)
+}
+
+/// 单次下载尝试：流式校验 SHA-256（可选），每 1 MiB 检查取消，成功时原子落盘 dest 并写 manifest。
+fn download_once_verified(
+    agent: &ureq::Agent,
+    url: &str,
+    tmp: &Path,
+    dest: &Path,
+    label: &str,
+    expected_sha256: Option<&str>,
 ) -> Result<()> {
     tracing::info!(label = %label, url = %url, "download");
     let resp = match agent.get(url).call() {
@@ -407,12 +805,13 @@ fn download_once(
     pb.set_message(label.to_string());
     let mut reader = resp.into_reader();
     let mut out = fs::File::create(tmp)?;
-    let mut buf = vec![0u8; 1024 * 512];
+    let mut hasher = Sha256::new();
+    let mut buf = vec![0u8; 1024 * 256];
     let mut done: u64 = 0;
     let mut since_check: u64 = 0;
     loop {
-        // 每 32MB 检查一次取消，桌面端取消模型准备时不必等 2.4GB 下完
-        if since_check >= 32 << 20 {
+        // 每 1MB 检查一次取消，桌面端取消模型下载时快速响应
+        if since_check >= 1 << 20 {
             crate::dispatch::check_control()?;
             since_check = 0;
         }
@@ -421,32 +820,43 @@ fn download_once(
             break;
         }
         std::io::Write::write_all(&mut out, &buf[..n])?;
+        hasher.update(&buf[..n]);
         done += n as u64;
         since_check += n as u64;
         pb.set_position(done);
     }
     out.sync_all()?;
     drop(out);
-    // 完整性：以服务器 Content-Length 为准（而非"实际收到多少"——截断响应会伪装成功）；
-    // 不完整时保留 .part（断点位置见上方日志）
     if total > 0 && done != total {
         pb.finish();
         anyhow::bail!(
             "下载不完整，请重试 / Incomplete download; retry (expected {total} bytes, received {done})"
         );
     }
+    let actual_sha = format!("{:x}", hasher.finalize());
+    if let Some(expected) = expected_sha256
+        && !actual_sha.eq_ignore_ascii_case(expected)
+    {
+        pb.finish();
+        let _ = fs::remove_file(tmp);
+        anyhow::bail!(
+            "文件校验失败（SHA-256 不一致），已丢弃不完整文件，请重试 / Checksum mismatch; discarded downloaded file, please retry (expected {expected}, got {actual_sha})"
+        );
+    }
     fs::rename(tmp, dest)?;
-    // manifest 记录 authoritative Content-Length，供后续启动校验（原子写，防半截 JSON）
     if let Err(error) = crate::checkpoint::atomic_write(
         &dest.with_extension("manifest.json"),
-        serde_json::json!({"size": if total > 0 { total } else { done }})
-            .to_string()
-            .as_bytes(),
+        serde_json::json!({
+            "size": if total > 0 { total } else { done },
+            "sha256": actual_sha,
+        })
+        .to_string()
+        .as_bytes(),
     ) {
         tracing::warn!(path = %dest.display(), "模型清单未能写入 / Could not write the model manifest: {error:#}");
     }
     pb.finish();
-    tracing::info!(label = %label, bytes = done, "downloaded");
+    tracing::info!(label = %label, bytes = done, sha256 = %actual_sha, "downloaded");
     Ok(())
 }
 
@@ -558,6 +968,99 @@ mod tests {
             "https://hf-mirror.com"
         );
         assert_eq!(hf_base(Some("  ".into())), "https://huggingface.co");
+    }
+
+    #[test]
+    fn unauthorized_missing_model_never_downloads() {
+        let dir = tempfile::tempdir().unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let err = rt
+            .block_on(ensure_cache_authorized(
+                crate::config::AsrProvider::Cpu,
+                crate::config::SENSEVOICE_MODEL,
+                dir.path(),
+                &[],
+                false,
+            ))
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("未授权") || err.to_string().contains("not authorized"),
+            "unexpected error: {err:#}"
+        );
+        assert!(!dir.path().join("sensevoice").exists());
+    }
+
+    #[test]
+    fn recommendation_prefers_existing_qwen_else_sensevoice() {
+        let dir = tempfile::tempdir().unwrap();
+        // 空目录（无千问）→ 推荐 SenseVoice（注意隔离系统目录：只测试纯新目录逻辑）
+        let plan = install_plan(crate::config::SENSEVOICE_MODEL, dir.path(), &[]);
+        assert_eq!(plan.id, crate::config::SENSEVOICE_MODEL);
+        assert!(plan.model_download_bytes > 0);
+        assert!(!plan.pros.is_empty() && !plan.cons.is_empty());
+
+        // 若目标目录或外部关联目录已有合法千问 GGUF → 优先复用千问
+        let ext = tempfile::tempdir().unwrap();
+        let qwen_dir = ext.path().join("llama-qwen3-1.7b");
+        fs::create_dir_all(&qwen_dir).unwrap();
+        let mut fake_gguf = vec![0u8; 1_000_010];
+        fake_gguf[..4].copy_from_slice(b"GGUF");
+        fake_gguf[4..8].copy_from_slice(&3u32.to_le_bytes());
+        fs::write(qwen_dir.join(LLAMA_MODEL_FILE), &fake_gguf).unwrap();
+        fs::write(qwen_dir.join(LLAMA_MMPROJ_FILE), &fake_gguf).unwrap();
+        let (rec, reused) = recommend_local_model(dir.path(), &[ext.path().to_path_buf()]);
+        assert_eq!(rec, crate::config::DEFAULT_ASR_MODEL);
+        assert!(reused);
+        let qwen_plan = install_plan(
+            crate::config::DEFAULT_ASR_MODEL,
+            dir.path(),
+            &[ext.path().to_path_buf()],
+        );
+        assert_eq!(qwen_plan.model_download_bytes, 0);
+        assert!(qwen_plan.is_external);
+    }
+
+    #[test]
+    fn checksum_mismatch_discards_download_and_never_publishes() {
+        use std::{
+            io::{Read, Write},
+            net::TcpListener,
+        };
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut req = Vec::new();
+            while !req.ends_with(b"\r\n\r\n") {
+                let mut b = [0];
+                if stream.read(&mut b).unwrap() == 0 {
+                    break;
+                }
+                req.push(b[0]);
+            }
+            stream
+                .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello")
+                .unwrap();
+        });
+        let root = tempfile::tempdir().unwrap();
+        let tmp = root.path().join("m.part");
+        let dest = root.path().join("m.bin");
+        let agent = ureq::AgentBuilder::new()
+            .timeout(std::time::Duration::from_secs(3))
+            .build();
+        let err = download_once_verified(
+            &agent,
+            &format!("http://{address}/m"),
+            &tmp,
+            &dest,
+            "m",
+            Some("0000000000000000000000000000000000000000000000000000000000000000"),
+        )
+        .unwrap_err();
+        assert!(err.to_string().contains("SHA-256") || err.to_string().contains("Checksum"));
+        assert!(!dest.exists());
+        assert!(!tmp.exists());
+        server.join().unwrap();
     }
 
     #[test]

@@ -26,6 +26,11 @@ pub struct Defaults {
     pub max_speech: Option<f32>,
     pub formats: Option<Vec<crate::config::OutputFormat>>,
     pub model_dir: Option<PathBuf>,
+    /// 用户手选关联的外部模型目录（不全盘扫描，解除关联时不删文件）。
+    #[serde(default)]
+    pub linked_model_dirs: Vec<PathBuf>,
+    /// 纯文字笔记（优先独立音轨、不抽帧）；false 或 None 为图文模式。
+    pub text_only: Option<bool>,
     pub keep_video: Option<bool>,
     pub no_download: Option<bool>,
     pub resume: Option<bool>,
