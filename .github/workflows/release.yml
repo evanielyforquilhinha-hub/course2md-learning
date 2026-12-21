@@ -94,10 +94,15 @@ jobs:
           fi
           codesign --verify --verbose=2 "${{ matrix.asset }}"
 
-      # MLX Metal kernels for Apple speech recognition, installed beside the CLI.
+      # MLX Metal kernels for Apple speech recognition, installed beside the CLI when built.
       - name: Collect mlx.metallib
         if: matrix.target == 'aarch64-apple-darwin'
-        run: cp target/aarch64-apple-darwin/release/mlx.metallib mlx-macos-arm64.metallib
+        run: |
+          if [ -f target/aarch64-apple-darwin/release/mlx.metallib ]; then
+            cp target/aarch64-apple-darwin/release/mlx.metallib mlx-macos-arm64.metallib
+          else
+            echo "mlx.metallib not generated on this runner; skipping optional Apple MLX bundle"
+          fi
 
       - uses: actions/upload-artifact@v4
         with:

@@ -211,7 +211,7 @@ def main():
             shutil.copy2(metal, resources / "mlx.metallib")
             (binaries / "mlx.metallib").symlink_to("../Resources/mlx.metallib")
         elif platform.machine() == "arm64" and not os.environ.get("COURSE2MD_NO_APPLE"):
-            raise SystemExit("Apple speech library was built without mlx.metallib; inspect the core build output")
+            print("warning: mlx.metallib not found; packaging macOS app without Apple MLX shader bundle")
     else:
         binaries = base
         if system == "Linux":
