@@ -1,7 +1,4 @@
-//! Whisper 本地语音识别（基于 whisper.cpp 的 `whisper-cli`）。
-//!
-//! 支持 `whisper-small`（约 181 MiB，多语种均衡）与 `whisper-base`（约 57 MiB，轻量快速）。
-//! 复用引擎统一的 VAD 分段与 checkpoint 断点续跑机制，支持随时取消与恢复。
+//! Whisper 本地语音识别（基于 whisper.cpp 的 `whisper-cli`，支持 `whisper-small` 与 `whisper-base`）。
 
 use crate::checkpoint::Checkpoint;
 use crate::timeline::TranscriptEvent;
@@ -11,12 +8,10 @@ use std::process::Command;
 use std::time::{Duration, Instant};
 
 pub const WHISPER_REPO: &str = "ggerganov/whisper.cpp";
-
 pub const WHISPER_SMALL_FILE: &str = "ggml-small-q5_1.bin";
 pub const WHISPER_SMALL_BYTES: u64 = 190_085_487;
 pub const WHISPER_SMALL_SHA256: &str =
     "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb";
-
 pub const WHISPER_BASE_FILE: &str = "ggml-base-q5_1.bin";
 pub const WHISPER_BASE_BYTES: u64 = 59_707_625;
 pub const WHISPER_BASE_SHA256: &str =
@@ -54,66 +49,29 @@ pub fn model_spec(model_id: &str) -> Option<WhisperModelSpec> {
 }
 
 pub fn default_model_path(root: &Path, model_id: &str) -> Option<PathBuf> {
-    let spec = model_spec(model_id)?;
-    Some(root.join("whisper").join(spec.filename))
+    Some(root.join("whisper").join(model_spec(model_id)?.filename))
 }
 
 pub fn model_file_complete(path: &Path) -> bool {
-    let Ok(md) = std::fs::metadata(path) else {
-        return false;
-    };
-    if !path.is_file() || md.len() < 10_000_000 {
-        return false;
-    }
-    // GGML 魔数校验（"lmgg" / 0x67676d6c 小端）
-    use std::io::Read;
-    let mut magic = [0u8; 4];
-    if std::fs::File::open(path)
-        .and_then(|mut f| f.read_exact(&mut magic))
-        .is_err()
-        || (&magic != b"lmgg" && &magic != b"ggml")
-    {
-        return false;
-    }
-    let manifest = path.with_extension("manifest.json");
-    if let Ok(s) = std::fs::read_to_string(&manifest)
-        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&s)
-        && let Some(expected) = v.get("size").and_then(|s| s.as_u64())
-    {
-        return md.len() == expected;
-    }
-    true
+    crate::models::file_complete_with_magic(path, 10_000_000, Some(&[b"lmgg", b"ggml"]))
 }
 
 pub fn find_model_in_dir(dir: &Path, model_id: &str) -> Option<PathBuf> {
     let spec = model_spec(model_id)?;
-    let subdirs = [
-        dir.to_path_buf(),
-        dir.join("whisper"),
-        dir.join("small"),
-        dir.join("base"),
-    ];
-    for sub in subdirs {
-        for name in std::iter::once(spec.filename).chain(spec.alt_filenames.iter().copied()) {
-            let candidate = sub.join(name);
-            if model_file_complete(&candidate) {
-                return Some(candidate);
-            }
-        }
-    }
-    None
+    [dir.to_path_buf(), dir.join("whisper"), dir.join("small"), dir.join("base")]
+        .into_iter()
+        .find_map(|sub| {
+            std::iter::once(spec.filename)
+                .chain(spec.alt_filenames.iter().copied())
+                .map(|name| sub.join(name))
+                .find(|p| model_file_complete(p))
+        })
 }
 
 pub fn resolve_model_path(root: &Path, extra_dirs: &[PathBuf], model_id: &str) -> Option<PathBuf> {
-    if let Some(found) = find_model_in_dir(root, model_id) {
-        return Some(found);
-    }
-    for dir in extra_dirs {
-        if let Some(found) = find_model_in_dir(dir, model_id) {
-            return Some(found);
-        }
-    }
-    None
+    std::iter::once(root)
+        .chain(extra_dirs.iter().map(PathBuf::as_path))
+        .find_map(|dir| find_model_in_dir(dir, model_id))
 }
 
 pub fn managed_runtime_dir(model_dir: &Path) -> PathBuf {
@@ -121,36 +79,33 @@ pub fn managed_runtime_dir(model_dir: &Path) -> PathBuf {
 }
 
 pub fn find_whisper_cli(model_dir: &Path) -> Option<PathBuf> {
-    if let Some(env_bin) = std::env::var_os("COURSE2MD_WHISPER_BIN")
+    if let Some(p) = std::env::var_os("COURSE2MD_WHISPER_BIN")
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
-        && env_bin.is_file()
+        .filter(|p| p.is_file())
     {
-        return Some(env_bin);
+        return Some(p);
     }
-    let exe_name = format!("whisper-cli{}", std::env::consts::EXE_SUFFIX);
-    let mut candidates = vec![
-        managed_runtime_dir(model_dir).join(&exe_name),
-        managed_runtime_dir(model_dir).join("Release").join(&exe_name),
+    let exe = format!("whisper-cli{}", std::env::consts::EXE_SUFFIX);
+    let mut dirs = vec![
+        managed_runtime_dir(model_dir),
+        managed_runtime_dir(model_dir).join("Release"),
     ];
-    if let Some(parent) = model_dir.parent() {
-        candidates.push(parent.join("whisper").join("Release").join(&exe_name));
+    if let Some(p) = model_dir.parent() {
+        dirs.push(p.join("whisper/Release"));
     }
-    if let Ok(exe) = std::env::current_exe()
-        && let Some(dir) = exe.parent()
-    {
-        candidates.push(dir.join(&exe_name));
-        candidates.push(dir.join("whisper").join(&exe_name));
-        candidates.push(dir.join("../runtime/whisper").join(&exe_name));
-        candidates.push(
-            dir.join("../../01_软件/course2md/runtime/whisper")
-                .join(&exe_name),
-        );
+    if let Some(d) = std::env::current_exe().ok().and_then(|e| e.parent().map(Path::to_path_buf)) {
+        dirs.extend([
+            d.clone(),
+            d.join("whisper"),
+            d.join("../runtime/whisper"),
+            d.join("../../01_软件/course2md/runtime/whisper"),
+        ]);
     }
-    if let Some(found) = candidates.into_iter().find(|p| p.is_file()) {
-        return Some(found);
-    }
-    crate::runtime::which("whisper-cli")
+    dirs.into_iter()
+        .map(|d| d.join(&exe))
+        .find(|p| p.is_file())
+        .or_else(|| crate::runtime::which("whisper-cli"))
 }
 
 pub fn runtime_available(model_dir: &Path) -> bool {
@@ -168,7 +123,6 @@ pub fn run(
 ) -> Result<Vec<TranscriptEvent>> {
     let t0 = Instant::now();
     let segs = crate::asr::ffmpeg_vad(wav, max_speech)?;
-    tracing::info!(segs = segs.len(), model = %model_path.display(), "whisper vad");
     if segs.is_empty() {
         return Ok(crate::asr::no_speech_events());
     }
@@ -182,21 +136,11 @@ pub fn run(
         counter += 1;
         let out_prefix = tmp.path().join(format!("w{counter:04}"));
         let mut cmd = Command::new(&bin);
-        cmd.arg("-m")
-            .arg(model_path)
-            .args(["-l", "auto", "-t", &threads]);
+        cmd.arg("-m").arg(model_path).args(["-l", "auto", "-t", &threads]);
         if !use_gpu {
             cmd.arg("-ng");
         }
-        cmd.arg("-f")
-            .arg(chunk)
-            .args(["-otxt", "-of"])
-            .arg(&out_prefix);
-        #[cfg(windows)]
-        {
-            use std::os::windows::process::CommandExt;
-            cmd.creation_flags(0x08000000);
-        }
+        cmd.arg("-f").arg(chunk).args(["-otxt", "-of"]).arg(&out_prefix);
         let out = crate::runtime::run_bounded("whisper-cli", &mut cmd, WHISPER_CHUNK_TIMEOUT)?;
         let txt_path = out_prefix.with_extension("txt");
         if !out.status.success() {
@@ -216,11 +160,7 @@ pub fn run(
         let _ = std::fs::remove_file(&txt_path);
         Ok((!text.is_empty()).then_some(text))
     })?;
-    tracing::info!(
-        n = events.len(),
-        secs = format_args!("{:.1}", t0.elapsed().as_secs_f64()),
-        "whisper asr done"
-    );
+    tracing::info!(n = events.len(), secs = format_args!("{:.1}", t0.elapsed().as_secs_f64()), "whisper asr done");
     Ok(events)
 }
 
@@ -235,15 +175,15 @@ mod tests {
         std::fs::write(&small, b"lmgg-short").unwrap();
         assert!(!model_file_complete(&small));
 
-        let bad_magic = dir.path().join("bad.bin");
         let mut payload = vec![0u8; 10_000_001];
         payload[..4].copy_from_slice(b"HTML");
-        std::fs::write(&bad_magic, &payload).unwrap();
-        assert!(!model_file_complete(&bad_magic));
+        let bad = dir.path().join("bad.bin");
+        std::fs::write(&bad, &payload).unwrap();
+        assert!(!model_file_complete(&bad));
 
-        let valid = dir.path().join("ok.bin");
         payload[..4].copy_from_slice(b"lmgg");
-        std::fs::write(&valid, &payload).unwrap();
-        assert!(model_file_complete(&valid));
+        let ok = dir.path().join("ok.bin");
+        std::fs::write(&ok, &payload).unwrap();
+        assert!(model_file_complete(&ok));
     }
 }

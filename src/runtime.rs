@@ -152,6 +152,19 @@ pub struct BoundedOutput {
     pub stderr: String,
 }
 
+/// Windows 下避免从 GUI 启动短命令或后台 worker 时闪烁黑色控制台窗口。
+pub fn hide_window(cmd: &mut Command) {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000);
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = cmd;
+    }
+}
+
 /// 短命令执行：stdin 关闭（ffmpeg 等工具在 GUI/管道 stdin 上会挂死）、
 /// 超时强制 kill（ManagedChild 兜底）、输出经临时文件捕获（防 pipe 写满再超时）。
 pub fn run_bounded(
@@ -165,11 +178,7 @@ pub fn run_bounded(
     cmd.stdin(Stdio::null())
         .stdout(stdout.try_clone()?)
         .stderr(stderr.try_clone()?);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x0800_0000);
-    }
+    hide_window(cmd);
     let mut child = ManagedChild::spawn(name, cmd)?;
     let status = child.wait_within(timeout).map_err(|_| {
         anyhow::anyhow!(

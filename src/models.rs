@@ -440,6 +440,39 @@ pub fn llama_ready(root: &Path) -> bool {
     file_complete(&p.model) && file_complete(&p.mmproj)
 }
 
+/// 统一文件完整性校验（最小大小 + 可选文件头魔数 + manifest 精确字节数）。
+pub(crate) fn file_complete_with_magic(
+    path: &Path,
+    min_bytes: u64,
+    magics: Option<&[&[u8]]>,
+) -> bool {
+    let Ok(md) = fs::metadata(path) else {
+        return false;
+    };
+    if !path.is_file() || md.len() < min_bytes {
+        return false;
+    }
+    if let Some(allowed) = magics {
+        let max_len = allowed.iter().map(|m| m.len()).max().unwrap_or(0);
+        let mut head = vec![0u8; max_len];
+        if fs::File::open(path)
+            .and_then(|mut f| f.read_exact(&mut head))
+            .is_err()
+            || !allowed.iter().any(|m| head.starts_with(m))
+        {
+            return false;
+        }
+    }
+    let manifest = path.with_extension("manifest.json");
+    if let Ok(s) = fs::read_to_string(&manifest)
+        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&s)
+        && let Some(expected) = v.get("size").and_then(|s| s.as_u64())
+    {
+        return md.len() == expected;
+    }
+    true
+}
+
 /// 文件完整性：有 manifest（下载完成时记录的精确字节数）时按字节数校验；
 /// 无 manifest 的旧缓存检查合法 GGUF 文件头及最小大小；这不等于模型已加载成功。
 fn file_complete(path: &Path) -> bool {
@@ -460,14 +493,7 @@ fn file_complete(path: &Path) -> bool {
     {
         return false;
     }
-    let manifest = path.with_extension("manifest.json");
-    if let Ok(s) = fs::read_to_string(&manifest)
-        && let Ok(v) = serde_json::from_str::<serde_json::Value>(&s)
-        && let Some(expected) = v.get("size").and_then(|s| s.as_u64())
-    {
-        return md.len() == expected;
-    }
-    true
+    file_complete_with_magic(path, 1_000_001, None)
 }
 
 /// 没有模型就下载；下载过程请保持进程运行。

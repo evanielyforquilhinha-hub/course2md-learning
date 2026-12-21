@@ -1049,6 +1049,11 @@ fn transcribe_file(client: &ureq::Agent, base: &str, wav: &Path) -> Result<Strin
 }
 
 pub(crate) fn ffmpeg_vad(wav: &Path, max_speech: f32) -> Result<Vec<Seg>> {
+    // 极速纯 Rust 流式 PCM VAD（单遍同时算出静音区间与 100ms 能量曲线，免去外部 ffmpeg 启动与二次读盘）；
+    // 非标准 16kHz 单声道 PCM16 WAV 自动回退到 ffmpeg silencedetect。
+    if let Some(segs) = pcm_vad_fast(wav, max_speech as f64)? {
+        return Ok(segs);
+    }
     // run_bounded：stdin 关闭 + 超时强制 kill（ffmpeg 在 GUI/管道 stdin 上可能挂死）
     let mut cmd = Command::new("ffmpeg");
     cmd.args(["-hide_banner", "-nostdin", "-i"]).arg(wav).args([
@@ -1246,6 +1251,16 @@ pub fn normalize_segments(
     wav: &Path,
     dur: f64,
 ) -> Result<Vec<Seg>> {
+    normalize_segments_with_energy(speech, max_speech, wav, dur, None)
+}
+
+fn normalize_segments_with_energy(
+    speech: Vec<(f64, f64)>,
+    max_speech: f64,
+    wav: &Path,
+    dur: f64,
+    precomputed: Option<Energy>,
+) -> Result<Vec<Seg>> {
     // VAD 成功但无语音（或全被短段过滤）→ 空分段。
     // 不把整段音频当语音兜底：静音课件会诱发 ASR 幻觉。
     let mut raw = speech;
@@ -1253,15 +1268,17 @@ pub fn normalize_segments(
     if raw.is_empty() {
         return Ok(vec![]);
     }
-    // 能量曲线只在有超长段需要切分时才读（要流式扫描整个音频）
+    // 能量曲线只在有超长段需要切分时才读（已预计算则直接零 I/O 复用）
     let energy = if raw.iter().any(|(a, b)| b - a > max_speech) {
-        Energy::load(wav)
-            .inspect_err(|e| {
-                tracing::warn!(
-                    "无法读取音频能量，长段将按固定长度切分 / Could not read audio energy; long segments are split at fixed lengths: {e:#}"
-                )
-            })
-            .ok()
+        precomputed.or_else(|| {
+            Energy::load(wav)
+                .inspect_err(|e| {
+                    tracing::warn!(
+                        "无法读取音频能量，长段将按固定长度切分 / Could not read audio energy; long segments are split at fixed lengths: {e:#}"
+                    )
+                })
+                .ok()
+        })
     } else {
         None
     };
@@ -1353,7 +1370,137 @@ fn invert_silence(dur: f64, sil: &[(f64, f64)]) -> Vec<(f64, f64)> {
     out
 }
 
+/// 解析标准 16kHz 单声道 16-bit PCM WAV 的 data 块位置与实际字节数。
+fn inspect_pcm16_16k_mono(path: &Path) -> Option<(u64, u64)> {
+    use std::io::{Read, Seek, SeekFrom};
+    let mut file = std::fs::File::open(path).ok()?;
+    let file_len = file.metadata().ok()?.len();
+    let mut riff = [0u8; 12];
+    file.read_exact(&mut riff).ok()?;
+    if &riff[0..4] != b"RIFF" || &riff[8..12] != b"WAVE" {
+        return None;
+    }
+    let mut fmt_ok = false;
+    loop {
+        let mut ch = [0u8; 8];
+        if file.read_exact(&mut ch).is_err() {
+            return None;
+        }
+        let size = u32::from_le_bytes([ch[4], ch[5], ch[6], ch[7]]) as u64;
+        if &ch[0..4] == b"fmt " {
+            if size < 16 {
+                return None;
+            }
+            let mut fmt = [0u8; 16];
+            file.read_exact(&mut fmt).ok()?;
+            let audio_fmt = u16::from_le_bytes([fmt[0], fmt[1]]);
+            let channels = u16::from_le_bytes([fmt[2], fmt[3]]);
+            let sample_rate = u32::from_le_bytes([fmt[4], fmt[5], fmt[6], fmt[7]]);
+            let bits = u16::from_le_bytes([fmt[14], fmt[15]]);
+            fmt_ok = audio_fmt == 1 && channels == 1 && sample_rate == 16_000 && bits == 16;
+            let skip = (size - 16) + (size & 1);
+            if skip > 0 {
+                file.seek(SeekFrom::Current(skip as i64)).ok()?;
+            }
+        } else if &ch[0..4] == b"data" {
+            if !fmt_ok {
+                return None;
+            }
+            let offset = file.stream_position().ok()?;
+            let avail = file_len.saturating_sub(offset);
+            let actual = size.min(avail) & !1; // 对齐 2 字节样本边界
+            return (actual > 0).then_some((offset, actual));
+        } else {
+            file.seek(SeekFrom::Current((size + (size & 1)) as i64))
+                .ok()?;
+        }
+    }
+}
+
+/// 纯 Rust 单遍流式 PCM VAD（-28dB 阈值、0.4s 静音持续），同时产出 `Energy` 供长段智能切分零成本复用。
+fn pcm_vad_fast(wav: &Path, max_speech: f64) -> Result<Option<Vec<Seg>>> {
+    let Some((_, data_bytes)) = inspect_pcm16_16k_mono(wav) else {
+        return Ok(None);
+    };
+    let dur = data_bytes as f64 / 32_000.0;
+    if !dur.is_finite() || dur <= 0.0 {
+        return Ok(None);
+    }
+    let Ok(energy) = Energy::load(wav) else {
+        return Ok(None);
+    };
+    // -28 dB 对应线性幅值 10^(-28/20) ≈ 0.0398107；0.4s 对应 4 个 100ms 窗
+    const SILENCE_RMS: f32 = 0.039_810_7;
+    const MIN_SILENCE_HOPS: usize = 4;
+    let mut silences = Vec::new();
+    let mut run_start: Option<usize> = None;
+    for (i, &rms) in energy.rms.iter().enumerate() {
+        if rms < SILENCE_RMS {
+            run_start.get_or_insert(i);
+        } else if let Some(s) = run_start.take()
+            && i - s >= MIN_SILENCE_HOPS
+        {
+            silences.push((s as f64 * energy.hop, (i as f64 * energy.hop).min(dur)));
+        }
+    }
+    if let Some(s) = run_start
+        && energy.rms.len() - s >= MIN_SILENCE_HOPS
+    {
+        silences.push((s as f64 * energy.hop, dur));
+    }
+    let segs = normalize_segments_with_energy(
+        invert_silence(dur, &silences),
+        max_speech,
+        wav,
+        dur,
+        Some(energy),
+    )?;
+    Ok(Some(segs))
+}
+
+/// 极速纯 Rust WAV 切分：标准 16kHz 单声道 PCM16 直接 seek + 44 字节头写出（免启动 ffmpeg，快 ~500x）。
+fn cut_wav_pcm_fast(src: &Path, start: f64, end: f64, dest: &Path) -> Result<bool> {
+    use std::io::{BufWriter, Read, Seek, SeekFrom, Write};
+    let Some((data_offset, data_bytes)) = inspect_pcm16_16k_mono(src) else {
+        return Ok(false);
+    };
+    let total_samples = data_bytes / 2;
+    let s_sample = ((start.max(0.0) * 16_000.0).round() as u64).min(total_samples);
+    let e_sample = ((end.max(start + 0.05) * 16_000.0).round() as u64).min(total_samples);
+    if e_sample <= s_sample {
+        return Ok(false);
+    }
+    let payload_bytes = (e_sample - s_sample) * 2;
+    let Ok(payload_u32) = u32::try_from(payload_bytes) else {
+        return Ok(false);
+    };
+    let mut inp = std::fs::File::open(src)?;
+    inp.seek(SeekFrom::Start(data_offset + s_sample * 2))?;
+    let mut out = BufWriter::with_capacity(64 * 1024, std::fs::File::create(dest)?);
+    let mut hdr = [0u8; 44];
+    hdr[0..4].copy_from_slice(b"RIFF");
+    hdr[4..8].copy_from_slice(&(36u32.saturating_add(payload_u32)).to_le_bytes());
+    hdr[8..12].copy_from_slice(b"WAVE");
+    hdr[12..16].copy_from_slice(b"fmt ");
+    hdr[16..20].copy_from_slice(&16u32.to_le_bytes());
+    hdr[20..22].copy_from_slice(&1u16.to_le_bytes()); // PCM
+    hdr[22..24].copy_from_slice(&1u16.to_le_bytes()); // mono
+    hdr[24..28].copy_from_slice(&16_000u32.to_le_bytes()); // sample rate
+    hdr[28..32].copy_from_slice(&32_000u32.to_le_bytes()); // byte rate
+    hdr[32..34].copy_from_slice(&2u16.to_le_bytes()); // block align
+    hdr[34..36].copy_from_slice(&16u16.to_le_bytes()); // bits per sample
+    hdr[36..40].copy_from_slice(b"data");
+    hdr[40..44].copy_from_slice(&payload_u32.to_le_bytes());
+    out.write_all(&hdr)?;
+    std::io::copy(&mut inp.take(payload_bytes), &mut out)?;
+    out.flush()?;
+    Ok(true)
+}
+
 pub fn cut_wav(src: &Path, start: f64, end: f64, dest: &Path) -> Result<()> {
+    if cut_wav_pcm_fast(src, start, end, dest)? {
+        return Ok(());
+    }
     let dur = (end - start).max(0.05);
     let mut cmd = Command::new("ffmpeg");
     cmd.args([
