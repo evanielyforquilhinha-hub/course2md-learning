@@ -433,6 +433,8 @@ pub struct Environment {
     pub ffprobe: bool,
     pub ytdlp: bool,
     pub llama: bool,
+    pub sherpa: bool,
+    pub whisper: bool,
     pub apple: bool,
     pub gpu: Option<String>,
     pub npu: bool,
@@ -448,7 +450,12 @@ impl Environment {
         match provider {
             AsrProvider::Coreml => self.apple,
             AsrProvider::Gpu => self.llama && self.gpu.is_some(),
-            AsrProvider::Cpu => self.llama,
+            AsrProvider::Cpu => {
+                self.llama
+                    || self.sherpa
+                    || self.whisper
+                    || course2md::sherpa::platform_runtime_asset().is_some()
+            }
             AsrProvider::Npu => self.npu,
             AsrProvider::Api => true,
         }
@@ -495,6 +502,9 @@ impl Environment {
                 .collect::<std::collections::BTreeMap<_, _>>()
         });
         let llama = llama_binary_on_path(&tool_path());
+        let default_model_root = course2md::config::model_dir_from(None);
+        let sherpa = course2md::sherpa::runtime_available(&default_model_root);
+        let whisper = course2md::whisper::runtime_available(&default_model_root);
         let gpu = checks.get("llama-devices").and_then(|output| {
             output.lines().find_map(|line| {
                 let (id, description) = line.trim().split_once(':')?;
@@ -533,6 +543,8 @@ impl Environment {
             ffprobe: checks.contains_key("ffprobe"),
             ytdlp: checks.contains_key("ytdlp"),
             llama,
+            sherpa,
+            whisper,
             apple,
             gpu,
             npu,

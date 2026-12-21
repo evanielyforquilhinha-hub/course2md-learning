@@ -2403,10 +2403,41 @@ impl Desktop {
                         cx.notify();
                     }
                 }));
+        let note_mode = SingleChoiceGroup::new("conversion-note-mode", course2md::tr!("笔记形式"))
+            .segmented()
+            .options([
+                ("illustrated", course2md::tr!("图文笔记")),
+                ("text_only", course2md::tr!("纯文字")),
+            ])
+            .icon("illustrated", icons::grid_view())
+            .icon("text_only", icons::subtitles())
+            .selected(if self.task_options.text_only {
+                "text_only"
+            } else {
+                "illustrated"
+            })
+            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                this.task_options.text_only = value.as_ref() == "text_only";
+                this.save_current_draft(cx);
+                cx.notify();
+            }));
         let mut view = v_flex()
             .w_full()
             .min_w_0()
             .gap(SECTION_GAP)
+            .child(import_option_section(
+                "conversion-note-mode-label",
+                course2md::tr!("笔记形式"),
+                v_flex().w_full().gap_2().child(note_mode).child(aux_text(
+                    if self.task_options.text_only {
+                        course2md::tr!(
+                            "纯文字模式：跳过截图；在线课有字幕不下载视频，无字幕优先仅下音轨"
+                        )
+                    } else {
+                        course2md::tr!("保留视频画面与关键帧截图，同时保留原始逐字稿")
+                    },
+                )),
+            ))
             .child(import_option_section(
                 "conversion-text-mode-label",
                 course2md::tr!("文字来源"),
@@ -3240,7 +3271,9 @@ impl Desktop {
         if cloud {
             view = view
                 .child(self.task_service_picker(ServicePurpose::Speech, cx))
-                .child(aux_text(course2md::tr!("音频会发送到所选语音识别服务")));
+                .child(aux_text(course2md::tr!(
+                    "音频会上传到所选语音识别服务，费用与额度以服务商为准"
+                )));
         } else {
             let (provider, model, root) = self.import_model_request();
             let snapshot = self.setup_model_snapshot(provider, Some(&model), &root);
@@ -3257,7 +3290,7 @@ impl Desktop {
                 });
             if ready {
                 view = view.child(aux_text(course2md::tr!(
-                    "模型已下载 · {}",
+                    "模型已就绪 · {}",
                     course2md::config::model_label(&model)
                 )));
             } else if snapshot.device_issue.is_none()
@@ -3273,11 +3306,23 @@ impl Desktop {
                     })
                 })
             {
-                // A routine first download needs one status line and one action.
-                // Checks, failures and active transfers retain the full recovery panel below.
                 let prepare_model = model.clone();
                 let prepare_root = root.clone();
                 let details = cx.weak_entity();
+                let plan = course2md::models::install_plan(
+                    &model,
+                    &root,
+                    &self.linked_model_dirs(),
+                );
+                let size_hint = if plan.total_download_bytes > 0 {
+                    course2md::tr!(
+                        "{} · 未下载（约 {}）",
+                        course2md::config::model_label(&model),
+                        crate::activity::bytes(plan.total_download_bytes)
+                    )
+                } else {
+                    course2md::tr!("{} · 待下载", course2md::config::model_label(&model))
+                };
                 view = view
                     .child(
                         h_flex()
@@ -3292,15 +3337,12 @@ impl Desktop {
                                     .min_w_0()
                                     .text_size(TEXT_AUX)
                                     .text_color(color(GRAY))
-                                    .child(course2md::tr!(
-                                        "{} · 待下载",
-                                        course2md::config::model_label(&model)
-                                    )),
+                                    .child(size_hint),
                             )
                             .child(
                                 outline_pill("import-prepare-model")
                                     .icon(icons::download())
-                                    .label(course2md::tr!("下载模型"))
+                                    .label(course2md::tr!("确认下载模型"))
                                     .disabled(self.job.is_some())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.prepare_setup_model(
@@ -3319,9 +3361,19 @@ impl Desktop {
                                     .accessibility_label(course2md::tr!("模型检查与设置"))
                                     .tooltip(course2md::tr!("模型检查与设置"))
                                     .dropdown_menu(move |menu, _, _| {
+                                        let link_dir = details.clone();
                                         let recheck = details.clone();
                                         let settings = details.clone();
                                         menu.item(
+                                            PopupMenuItem::new(course2md::tr!("关联已有模型文件夹"))
+                                                .icon(icons::folder_open())
+                                                .on_click(move |_, window, cx| {
+                                                    let _ = link_dir.update(cx, |this, cx| {
+                                                        this.link_external_model_dir(window, cx)
+                                                    });
+                                                }),
+                                        )
+                                        .item(
                                             PopupMenuItem::new(course2md::tr!("重新检查模型"))
                                                 .icon(icons::refresh())
                                                 .on_click(move |_, _, cx| {
@@ -3342,6 +3394,10 @@ impl Desktop {
                                     }),
                             ),
                     )
+                    .child(aux_text(course2md::tr!(
+                        "来源：{} · 仅在您确认后下载，绝不自动下载",
+                        plan.source
+                    )))
                     .when(self.job.is_some(), |view| {
                         view.child(aux_text(course2md::tr!("当前任务完成后才能下载模型")))
                     });
@@ -3398,8 +3454,11 @@ impl Desktop {
     fn import_model_request(&self) -> (course2md::config::AsrProvider, String, PathBuf) {
         let provider = self.actual_local_provider();
         let mut config = self.import_base_config();
-        // 与计划构造同一回填规则：空白时按识别方式补默认模型（NPU 专属解析）。
-        crate::task_ui::fill_default_asr_model(&mut config, provider);
+        crate::task_ui::fill_default_asr_model_with(
+            &mut config,
+            provider,
+            self.recommended_local_model(),
+        );
         let model = config.defaults.asr_model.unwrap_or_default();
         let root = course2md::config::model_dir_from(config.defaults.model_dir.as_deref());
         (provider, model, root)
@@ -3582,7 +3641,7 @@ impl Desktop {
                 course2md::tr!("同时导出"),
                 choices,
             ))
-            .when(self.online, |view| {
+            .when(self.online && !self.task_options.text_only, |view| {
                 view.child(
                     div()
                         .w_full()

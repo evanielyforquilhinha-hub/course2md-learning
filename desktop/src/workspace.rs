@@ -94,6 +94,7 @@ pub enum Override {
     Summary,
     Vision,
     KeepVideo,
+    TextOnly,
     Formats,
 }
 
@@ -215,6 +216,9 @@ impl Draft {
         }
         if !self.overrides.contains(&Override::KeepVideo) {
             v.keep_video = defaults.keep_video;
+        }
+        if !self.overrides.contains(&Override::TextOnly) {
+            v.text_only = defaults.text_only;
         }
         if !self.overrides.contains(&Override::Formats) {
             v.formats = defaults.formats;

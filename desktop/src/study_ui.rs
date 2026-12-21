@@ -186,9 +186,51 @@ fn hidden_command(python: &Path) -> Command {
     command
 }
 
+fn find_python_in_path() -> Option<PathBuf> {
+    let names: &[&str] = if cfg!(windows) {
+        &["python.exe", "python3.exe"]
+    } else {
+        &["python3", "python"]
+    };
+    let path_var = std::env::var_os("PATH")?;
+    for dir in std::env::split_paths(&path_var) {
+        for name in names {
+            let candidate = dir.join(name);
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+    }
+    None
+}
+
+fn discover_bundled_tool() -> Option<Tool> {
+    let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
+    let script_candidates = [
+        exe_dir.join("03_工具/学习讲义生成器/study.py"),
+        exe_dir.join("../Resources/03_工具/学习讲义生成器/study.py"),
+        exe_dir.join("../../03_工具/学习讲义生成器/study.py"),
+    ];
+    let script = script_candidates.into_iter().find(|p| p.is_file())?;
+    let python_candidates = [
+        exe_dir.join("03_工具/runtime/python/python.exe"),
+        exe_dir.join("../../03_工具/runtime/python/python.exe"),
+    ];
+    let python = python_candidates
+        .into_iter()
+        .find(|p| p.is_file())
+        .or_else(find_python_in_path)?;
+    Some(Tool { python, script })
+}
+
 fn configured_tool() -> anyhow::Result<Tool> {
     let python = std::env::var_os("COURSE2MD_STUDY_PYTHON").map(PathBuf::from);
     let script = std::env::var_os("COURSE2MD_STUDY_SCRIPT").map(PathBuf::from);
+    if python.is_none() && script.is_none() {
+        if let Some(tool) = discover_bundled_tool() {
+            return Ok(tool);
+        }
+    }
     let (Some(python), Some(script)) = (python, script) else {
         anyhow::bail!(course2md::tr!(
             "未找到学习讲义工具，请从项目统一入口启动课程软件。"

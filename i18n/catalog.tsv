@@ -2542,3 +2542,72 @@ AI 学习包已生成，可上传到支持 ZIP 和图片的 AI。	AI 学习包�
 文件位置 · {}	文件位置 · {}	File location · {}	檔案位置 · {}	保存先 · {}
 完成后自动保存阅读网页和 AI 学习包。	完成后自动保存阅读网页和 AI 学习包。	A reading page and AI learning package are saved automatically.	完成後自動儲存閱讀網頁和 AI 學習包。	閲覧ページと AI 学習パッケージを自動保存します。
 课程资料保存位置较深，Windows 未能写入任务记录。请选一个较短的课程资料目录，再重新转换。 / Windows could not write the task record at this long path. Choose a shorter course folder and retry the conversion.	课程资料保存位置较深，Windows 未能写入任务记录。请选一个较短的课程资料目录，再重新转换。	Windows could not write the task record at this long path. Choose a shorter course folder and retry the conversion.	課程資料路徑太長，Windows 無法寫入任務記錄。請選擇較短的路徑後重試。	保存先のパスが長く、Windows がタスクを記録できませんでした。短いパスを選んで再試行してください。
+未找到完整的 SenseVoice 模型文件 / Complete SenseVoice model files were not found	未找到完整的 SenseVoice 模型文件	Complete SenseVoice model files were not found	找不到完整的 SenseVoice 模型檔案	完全な SenseVoice モデルファイルが見つかりませんでした
+未找到完整的 Whisper 模型文件 / Complete Whisper model files were not found	未找到完整的 Whisper 模型文件	Complete Whisper model files were not found	找不到完整的 Whisper 模型檔案	完全な Whisper モデルファイルが見つかりませんでした
+音频位置已有未校验的文件 / An unverified file already exists at the audio location	音频位置已有未校验的文件	An unverified file already exists at the audio location	音訊位置已有未驗證的檔案	音声ファイルの保存先に未検証のファイルが既に存在します
+未找到下载的音轨（期望 {}）	未找到下载的音轨（期望 {}）	Downloaded audio missing (expected {})	找不到下載的音軌（預期 {}）	ダウンロードした音声トラックが見つかりません（期待: {}）
+音轨下载失败 / Audio download failed	音轨下载失败	Audio download failed	音軌下載失敗	音声トラックのダウンロードに失敗しました
+轻量快速（约 230MB，纯 CPU 极速，内存约 400MB），中文与中英混合表现稳定	轻量快速（约 230MB，纯 CPU 极速，内存约 400MB），中文与中英混合表现稳定	Lightweight & fast (~230 MB, fast on CPU, ~400 MB RAM); reliable for Chinese and Chinese-English courses	輕量快速（約 230MB，純 CPU 極速，記憶體約 400MB），中文與中英混合表現穩定	軽量・高速（約 230MB、CPU 高速動作、メモリ約 400MB）、中国語・中英混在講義で安定
+极少数专业生僻术语略逊于 2.4GB 千问模型	极少数专业生僻术语略逊于 2.4GB 千问模型	A few rare domain terms are slightly less accurate than the 2.4 GB Qwen3 model	極少數專業生僻術語略遜於 2.4GB 千問模型	ごく一部の専門用語は 2.4GB Qwen3 モデルにわずかに劣る場合があります
+多语种识别均衡（约 181MB），适合英文与多语课程	多语种识别均衡（约 181MB），适合英文与多语课程	Balanced multilingual recognition (~181 MB), ideal for English and multilingual courses	多語種辨識均衡（約 181MB），適合英文與多語課程	多言語認識のバランスが良く（約 181MB）、英語や多言語の講義向け
+中文专业术语准确度弱于 SenseVoice/千问，且需要 whisper-cli	中文专业术语准确度弱于 SenseVoice/千问，且需要 whisper-cli	Less accurate on Chinese technical terms than SenseVoice/Qwen3; requires whisper-cli	中文專業術語準確度弱於 SenseVoice/千問，且需要 whisper-cli	中国語の専門用語精度は SenseVoice/Qwen3 に劣り、whisper-cli が必要です
+体积最小（约 57MB），适合极低配置电脑快速试用多语种	体积最小（约 57MB），适合极低配置电脑快速试用多语种	Smallest download (~57 MB), suited for low-spec PCs and quick multilingual trials	體積最小（約 57MB），適合極低配置電腦快速試用多語種	最小サイズ（約 57MB）、低スペック PC での多言語お試し向け
+中文专业课术语识别率较低，且需要 whisper-cli	中文专业课术语识别率较低，且需要 whisper-cli	Lower accuracy on Chinese technical lecture terms; requires whisper-cli	中文專業課術語辨識率較低，且需要 whisper-cli	中国語専門講義の用語認識率が低く、whisper-cli が必要です
+中文课程与专业术语准确率最高，已验证稳定	中文课程与专业术语准确率最高，已验证稳定	Highest accuracy on Chinese courses and technical terminology; proven stability	中文課程與專業術語準確率最高，已驗證穩定	中国語講義と専門用語の精度が最も高く、安定稼働を確認済み
+体积较大（约 2.4GB），需要 llama-server，纯 CPU 较慢，建议配独显	体积较大（约 2.4GB），需要 llama-server，纯 CPU 较慢，建议配独显	Large download (~2.4 GB); requires llama-server; slower on CPU-only PCs (GPU recommended)	體積較大（約 2.4GB），需要 llama-server，純 CPU 較慢，建議配獨顯	サイズが大きく（約 2.4GB）、llama-server が必要。CPU のみでは遅く GPU 推奨
+SenseVoice 模型校验不完整，请重试 / SenseVoice model verification incomplete; please retry	SenseVoice 模型校验不完整，请重试	SenseVoice model verification incomplete; please retry	SenseVoice 模型驗證不完整，請重試	SenseVoice モデルの検証が完了していません。再試行してください
+SenseVoice 运行库下载失败，请检查网络后重试 / Failed to download SenseVoice runtime; check network and retry	SenseVoice 运行库下载失败，请检查网络后重试	Failed to download SenseVoice runtime; check network and retry	SenseVoice 執行庫下載失敗，請檢查網路後重試	SenseVoice ランタイムのダウンロードに失敗しました。ネットワークを確認して再試行してください
+解压运行库任务中断 / Runtime extraction task interrupted	解压运行库任务中断	Runtime extraction task interrupted	解壓執行庫任務中斷	ランタイム展開タスクが中断されました
+解压完成但未找到 sherpa-onnx-offline 可执行文件 / Extraction finished but sherpa-onnx-offline was not found	解压完成但未找到 sherpa-onnx-offline 可执行文件	Extraction finished but sherpa-onnx-offline was not found	解壓完成但找不到 sherpa-onnx-offline 執行檔	展開は完了しましたが sherpa-onnx-offline 実行ファイルが見つかりませんでした
+缺少 SenseVoice 识别运行库（sherpa-onnx），请先在模型管理中确认安装 / SenseVoice runtime (sherpa-onnx) is missing; install it in Model Management first	缺少 SenseVoice 识别运行库（sherpa-onnx），请先在模型管理中确认安装	SenseVoice runtime (sherpa-onnx) is missing; install it in Model Management first	缺少 SenseVoice 辨識執行庫（sherpa-onnx），請先在模型管理中確認安裝	SenseVoice ランタイム（sherpa-onnx）が見つかりません。モデル管理からインストールを確認してください
+缺少 Whisper 识别程序 whisper-cli，请安装 whisper.cpp 或改用 SenseVoice / whisper-cli is missing; install whisper.cpp or switch to SenseVoice	缺少 Whisper 识别程序 whisper-cli，请安装 whisper.cpp 或改用 SenseVoice	whisper-cli is missing; install whisper.cpp or switch to SenseVoice	缺少 Whisper 辨識程式 whisper-cli，請安裝 whisper.cpp 或改用 SenseVoice	Whisper 認識プログラム whisper-cli が見つかりません。whisper.cpp をインストールするか SenseVoice に切り替えてください
+缺少 SenseVoice 运行组件（sherpa-onnx），请先在模型管理中安装后重试 / SenseVoice runtime (sherpa-onnx) is missing; install it in Model Management and retry	缺少 SenseVoice 运行组件（sherpa-onnx），请先在模型管理中安装后重试	SenseVoice runtime (sherpa-onnx) is missing; install it in Model Management and retry	缺少 SenseVoice 執行元件（sherpa-onnx），請先在模型管理中安裝後重試	SenseVoice ランタイム（sherpa-onnx）が見つかりません。モデル管理でインストールしてから再試行してください
+无法启动 SenseVoice 识别服务 / Could not start SenseVoice service	无法启动 SenseVoice 识别服务	Could not start SenseVoice service	無法啟動 SenseVoice 辨識服務	SenseVoice 認識サービスを起動できませんでした
+SenseVoice 识别错误详情 / SenseVoice error details	SenseVoice 识别错误详情	SenseVoice error details	SenseVoice 辨識錯誤詳情	SenseVoice 認識エラーの詳細
+笔记形式	笔记形式	Note format	筆記形式	ノート形式
+纯文字模式：跳过画面截图；在线视频有字幕不下载视频，无字幕优先仅下音轨	纯文字模式：跳过画面截图；在线视频有字幕不下载视频，无字幕优先仅下音轨	Text-only mode: skips slide screenshots; skips video download when subtitles exist, or downloads audio only	純文字模式：跳過畫面截圖；線上影片有字幕不下載影片，無字幕優先僅下音軌	テキストのみモード：スライド撮影を省略。字幕があれば動画をダウンロードせず、なければ音声のみ優先取得
+图文笔记：保留视频画面与关键帧截图，适合带板书或 PPT 的课程	图文笔记：保留视频画面与关键帧截图，适合带板书或 PPT 的课程	Illustrated notes: keeps slide screenshots and keyframes, best for PPT or blackboard lectures	圖文筆記：保留影片畫面與關鍵影格截圖，適合帶板書或 PPT 的課程	図解ノート：スライドや板書のキーフレーム画像を保存します
+图文笔记	图文笔记	Illustrated notes	圖文筆記	図解ノート
+纯文字	纯文字	Text only	純文字	テキストのみ
+纯文字模式：跳过截图；在线课有字幕不下载视频，无字幕优先仅下音轨	纯文字模式：跳过截图；在线课有字幕不下载视频，无字幕优先仅下音轨	Text-only: skips screenshots; skips video download when subtitles exist, or fetches audio only	純文字模式：跳過截圖；線上課有字幕不下載影片，無字幕優先僅下音軌	テキストのみ：画像を省略。字幕があれば動画取得を省略し、なければ音声のみ優先取得
+保留视频画面与关键帧截图，同时保留原始逐字稿	保留视频画面与关键帧截图，同时保留原始逐字稿	Keeps slide screenshots along with the verbatim transcript	保留影片畫面與關鍵影格截圖，同時保留原始逐字稿	スライド画像と元の文字起こしの両方を保持します
+音频会上传到所选语音识别服务，费用与额度以服务商为准	音频会上传到所选语音识别服务，费用与额度以服务商为准	Audio will be uploaded to the selected speech service; billing and quota depend on the provider	音訊會上傳到所選語音辨識服務，費用與額度以服務商為準	音声は選択した音声認識サービスに送信されます。料金と利用枠は提供元に従います
+模型已就绪 · {}	模型已就绪 · {}	Model ready · {}	模型已就緒 · {}	モデル準備完了 · {}
+{} · 未下载（约 {}）	{} · 未下载（约 {}）	{} · Not downloaded (~{})	{} · 未下載（約 {}）	{} · 未ダウンロード（約 {}）
+确认下载模型	确认下载模型	Confirm & download model	確認下載模型	確認してモデルをダウンロード
+关联已有模型文件夹	关联已有模型文件夹	Link existing model folder	關聯已有模型資料夾	既存のモデルフォルダを関連付け
+来源：{} · 仅在您确认后下载，绝不自动下载	来源：{} · 仅在您确认后下载，绝不自动下载	Source: {} · Downloaded only after your confirmation	來源：{} · 僅在您確認後下載，絕不自動下載	取得元: {} · 確認後のみダウンロード（自動ダウンロードなし）
+继续下载并校验	继续下载并校验	Resume download & verify	繼續下載並驗證	ダウンロードを再開して検証
+Qwen3 模型需要 llama-server，可安装 llama.cpp 或改用 SenseVoice	Qwen3 模型需要 llama-server，可安装 llama.cpp 或改用 SenseVoice	Qwen3 requires llama-server; install llama.cpp or switch to SenseVoice	Qwen3 模型需要 llama-server，可安裝 llama.cpp 或改用 SenseVoice	Qwen3 モデルには llama-server が必要です。llama.cpp を導入するか SenseVoice に切り替えてください
+Whisper 模型需要 whisper-cli，可安装 whisper.cpp 或改用 SenseVoice	Whisper 模型需要 whisper-cli，可安装 whisper.cpp 或改用 SenseVoice	Whisper requires whisper-cli; install whisper.cpp or switch to SenseVoice	Whisper 模型需要 whisper-cli，可安裝 whisper.cpp 或改用 SenseVoice	Whisper モデルには whisper-cli が必要です。whisper.cpp を導入するか SenseVoice に切り替えてください
+缺少 SenseVoice 运行组件（sherpa-onnx），请确认下载或改用其他方式	缺少 SenseVoice 运行组件（sherpa-onnx），请确认下载或改用其他方式	SenseVoice runtime (sherpa-onnx) is missing; confirm download or choose another option	缺少 SenseVoice 執行元件（sherpa-onnx），請確認下載或改用其他方式	SenseVoice ランタイム（sherpa-onnx）が不足しています。ダウンロードを確認するか他の方式を選んでください
+选择已有模型文件夹（仅关联，不会搬动或删除文件）	选择已有模型文件夹（仅关联，不会搬动或删除文件）	Choose existing model folder (linked only; files will not be moved or deleted)	選擇已有模型資料夾（僅關聯，不會搬動或刪除檔案）	既存のモデルフォルダを選択（関連付けのみ、ファイルの移動や削除は行いません）
+改用 SenseVoice（默认推荐）	改用 SenseVoice（默认推荐）	Switch to SenseVoice (Recommended)	改用 SenseVoice（預設推薦）	SenseVoice に切り替え（推奨）
+查看 whisper.cpp 安装说明	查看 whisper.cpp 安装说明	View whisper.cpp installation guide	查看 whisper.cpp 安裝說明	whisper.cpp のインストール手順を見る
+安装 whisper.cpp，确保可在终端运行 whisper-cli，或直接改用内置支持的 SenseVoice	安装 whisper.cpp，确保可在终端运行 whisper-cli，或直接改用内置支持的 SenseVoice	Install whisper.cpp so whisper-cli is available in PATH, or switch to SenseVoice	安裝 whisper.cpp，確保可在終端機執行 whisper-cli，或直接改用內建支援的 SenseVoice	whisper.cpp をインストールして whisper-cli を利用可能にするか、SenseVoice に切り替えてください
+已复用外部模型（无需下载；解除关联不会删除文件）	已复用外部模型（无需下载；解除关联不会删除文件）	Reusing linked external model (no download; unlinking will not delete files)	已複用外部模型（無需下載；解除關聯不會刪除檔案）	関連付けた外部モデルを再利用中（ダウンロード不要、関連付け解除でファイルは削除されません）
+已就绪（无需下载）	已就绪（无需下载）	Ready (no download needed)	已就緒（無需下載）	準備完了（ダウンロード不要）
+约 {}（含识别运行库 {}）	约 {}（含识别运行库 {}）	~{} (includes {} runtime)	約 {}（含辨識執行庫 {}）	約 {}（認識ランタイム {} を含む）
+约 {}	约 {}	~{}	約 {}	約 {}
+特点	特点	Strengths	特點	特長
+注意	注意	Notes	注意	注意点
+需下载量	需下载量	Download size	需下載量	ダウンロード容量
+来源	来源	Source	來源	取得元
+已关联外部目录：{}	已关联外部目录：{}	Linked external folder: {}	已關聯外部目錄：{}	関連付け済み外部フォルダ: {}
+解除关联	解除关联	Unlink	解除關聯	関連付けを解除
+仅解除关联，不删除磁盘上的外部模型文件	仅解除关联，不删除磁盘上的外部模型文件	Only removes the link; external model files on disk are not deleted	僅解除關聯，不刪除磁碟上的外部模型檔案	関連付けのみ解除します。ディスク上の外部モデルファイルは削除されません
+SenseVoice 运行库	SenseVoice 运行库	SenseVoice runtime	SenseVoice 執行庫	SenseVoice ランタイム
+未安装（确认下载模型时一并按需安装）	未安装（确认下载模型时一并按需安装）	Not installed (installed on demand when you confirm model download)	未安裝（確認下載模型時一併按需安裝）	未インストール（モデルダウンロード確認時にオンデマンド導入）
+Whisper 运行库	Whisper 运行库	Whisper runtime	Whisper 執行庫	Whisper ランタイム
+未检测到（仅 Whisper 模型需要）	未检测到（仅 Whisper 模型需要）	Not detected (only needed for Whisper models)	未偵測到（僅 Whisper 模型需要）	未検出（Whisper モデル利用時のみ必要）
+尚未安装，确认后按需下载	尚未安装，确认后按需下载	Not installed; downloads on demand after confirmation	尚未安裝，確認後按需下載	未インストール（確認後にオンデマンドダウンロード）
+默认推荐 · 约 228 MB，CPU 速度快、中英混说准确	默认推荐 · 约 228 MB，CPU 速度快、中英混说准确	Recommended · ~228 MB, fast on CPU, accurate for Chinese & English	預設推薦 · 約 228 MB，CPU 速度快、中英混說準確	推奨 · 約 228 MB、CPU で高速・中英混在も高精度
+约 1.3 GB · 需要 llama-server，重口音表现稳健	约 1.3 GB · 需要 llama-server，重口音表现稳健	~1.3 GB · Requires llama-server; robust on heavy accents	約 1.3 GB · 需要 llama-server，重口音表現穩健	約 1.3 GB · llama-server 必須、強いなまりにも安定
+约 181 MB · 需要 whisper-cli，多语言兼容好	约 181 MB · 需要 whisper-cli，多语言兼容好	~181 MB · Requires whisper-cli; strong multilingual support	約 181 MB · 需要 whisper-cli，多語言相容好	約 181 MB · whisper-cli 必須、多言語対応に優れる
+约 57 MB · 需要 whisper-cli，最省空间	约 57 MB · 需要 whisper-cli，最省空间	~57 MB · Requires whisper-cli; smallest footprint	約 57 MB · 需要 whisper-cli，最省空間	約 57 MB · whisper-cli 必須、最小サイズ
+缺少 SenseVoice 运行库（sherpa-onnx），请安装后重试或改用在线语音服务。	缺少 SenseVoice 运行库（sherpa-onnx），请安装后重试或改用在线语音服务。	SenseVoice runtime (sherpa-onnx) is missing; install it or use a cloud speech service.	缺少 SenseVoice 執行庫（sherpa-onnx），請安裝後重試或改用線上語音服務。	SenseVoice ランタイム（sherpa-onnx）が不足しています。インストールするかオンライン音声サービスをご利用ください。
+Whisper 模型需要 whisper-cli。请安装 whisper.cpp，或改用 SenseVoice。	Whisper 模型需要 whisper-cli。请安装 whisper.cpp，或改用 SenseVoice。	Whisper requires whisper-cli. Install whisper.cpp or switch to SenseVoice.	Whisper 模型需要 whisper-cli。請安裝 whisper.cpp，或改用 SenseVoice。	Whisper モデルには whisper-cli が必要です。whisper.cpp をインストールするか SenseVoice に切り替えてください。
+Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。	Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。	Qwen3 requires llama-server. Install llama.cpp or switch to SenseVoice.	Qwen3 模型需要 llama-server。請安裝 llama.cpp，或改用 SenseVoice。	Qwen3 モデルには llama-server が必要です。llama.cpp をインストールするか SenseVoice に切り替えてください。
+本地模型 {} 尚未下载。请先在右侧「处理选项」或设置中确认下载模型，或关联已有模型文件夹。	本地模型 {} 尚未下载。请先在右侧「处理选项」或设置中确认下载模型，或关联已有模型文件夹。	Local model {} is not downloaded yet. Confirm download or link an existing model folder in Processing Options or Settings first.	本機模型 {} 尚未下載。請先在右側「處理選項」或設定中確認下載模型，或關聯已有模型資料夾。	ローカルモデル {} は未ダウンロードです。右側の「処理オプション」または設定でダウンロードを確認するか、既存のモデルフォルダを関連付けてください。
+本地模型 {} 文件不完整。请先在右侧「处理选项」或设置中继续下载并校验，或关联已有模型文件夹。	本地模型 {} 文件不完整。请先在右侧「处理选项」或设置中继续下载并校验，或关联已有模型文件夹。	Local model {} is incomplete. Resume download & verification or link an existing model folder in Processing Options or Settings first.	本機模型 {} 檔案不完整。請先在右側「處理選項」或設定中繼續下載並驗證，或關聯已有模型資料夾。	ローカルモデル {} のファイルが不完全です。右側の「処理オプション」または設定でダウンロード再開・検証を行うか、既存フォルダを関連付けてください。
+所选识别方式不支持模型 {}，请更换模型。	所选识别方式不支持模型 {}，请更换模型。	The selected speech backend does not support model {}; please choose another model.	所選辨識方式不支援模型 {}，請更換模型。	選択した音声認識方式はモデル {} に対応していません。別のモデルを選んでください。

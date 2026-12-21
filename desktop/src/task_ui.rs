@@ -803,6 +803,10 @@ fn update_input_form(
             draft.options.keep_video != options.keep_video,
             Override::KeepVideo,
         ),
+        (
+            draft.options.text_only != options.text_only,
+            Override::TextOnly,
+        ),
         (draft.options.formats != options.formats, Override::Formats),
     ] {
         if changed {
@@ -911,8 +915,21 @@ impl Desktop {
 
     pub fn recommended_local_provider(&self) -> course2md::config::AsrProvider {
         use course2md::config::AsrProvider;
+        let model = self
+            .preferences
+            .generation()
+            .options
+            .asr_model
+            .as_deref()
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| self.recommended_local_model());
+        let cpu_preferred = matches!(
+            course2md::config::model_engine(AsrProvider::Cpu, model),
+            course2md::config::LocalEngine::SherpaOnnx | course2md::config::LocalEngine::WhisperCpp
+        );
         match &self.environment {
             Some(environment) if environment.supports(AsrProvider::Coreml) => AsrProvider::Coreml,
+            Some(_) if cpu_preferred => AsrProvider::Cpu,
             Some(environment) if environment.supports(AsrProvider::Gpu) => AsrProvider::Gpu,
             Some(environment) if environment.supports(AsrProvider::Npu) && !environment.llama => {
                 AsrProvider::Npu
@@ -1288,9 +1305,25 @@ impl Desktop {
                 .defaults
                 .provider
                 .unwrap_or_else(|| self.recommended_local_provider());
-            ensure_asr_capability(environment, provider)?;
             config.defaults.provider = Some(provider);
-            fill_default_asr_model(&mut config, provider);
+            fill_default_asr_model_with(&mut config, provider, self.recommended_local_model());
+            let model = config
+                .defaults
+                .asr_model
+                .as_deref()
+                .unwrap_or(course2md::config::SENSEVOICE_MODEL);
+            ensure_asr_capability(environment, provider, model)?;
+            if validation == PlanValidation::Submission
+                && provider != course2md::config::AsrProvider::Api
+            {
+                let root = course2md::config::model_dir_from(config.defaults.model_dir.as_deref());
+                ensure_local_model_installed(
+                    provider,
+                    model,
+                    &root,
+                    &config.defaults.linked_model_dirs,
+                )?;
+            }
         }
         let refs = self.plan_refs(draft);
         let config = match validation {
@@ -1352,16 +1385,31 @@ impl Desktop {
                 .defaults
                 .provider
                 .unwrap_or_else(|| self.recommended_local_provider());
-            let capability = ensure_asr_capability(environment, provider);
+            config.defaults.provider = Some(provider);
+            fill_default_asr_model_with(&mut config, provider, self.recommended_local_model());
+            let model = config
+                .defaults
+                .asr_model
+                .as_deref()
+                .unwrap_or(course2md::config::SENSEVOICE_MODEL);
+            let capability = ensure_asr_capability(environment, provider, model);
             if draft.options.source_mode == TranscriptSource::Auto {
                 capability.context(course2md::tr!(
                     "部分视频可能没有字幕，需要语音识别能力作为后备"
                 ))?;
             } else {
                 capability?;
+                if provider != course2md::config::AsrProvider::Api {
+                    let root =
+                        course2md::config::model_dir_from(config.defaults.model_dir.as_deref());
+                    ensure_local_model_installed(
+                        provider,
+                        model,
+                        &root,
+                        &config.defaults.linked_model_dirs,
+                    )?;
+                }
             }
-            config.defaults.provider = Some(provider);
-            fill_default_asr_model(&mut config, provider);
         }
         let refs = self.plan_refs(draft);
         let config = self.preferences.config_for_refs(&config, &refs)?;
@@ -1680,6 +1728,7 @@ impl Desktop {
                 .is_some_and(|version| {
                     version.config.authentication == preferences::Authentication::None
                 }),
+            allow_model_download: false,
             control_path: Some(task.work_dir.join("control.json")),
             service_versions,
         })
@@ -4150,7 +4199,8 @@ impl ConversionOptions {
         use course2md::config::OutputFormat;
         config.defaults.provider = self.provider;
         config.defaults.transcript_source = Some(self.source_mode);
-        config.defaults.keep_video = Some(self.keep_video);
+        config.defaults.keep_video = Some(self.keep_video && !self.text_only);
+        config.defaults.text_only = Some(self.text_only);
         config.defaults.resume = Some(true);
         config.defaults.formats = Some(
             [OutputFormat::Md, OutputFormat::Html, OutputFormat::Json]
@@ -4161,7 +4211,7 @@ impl ConversionOptions {
         );
         config.llm.enabled = self.llm;
         config.llm.summarize = self.summarize;
-        config.llm.vision = self.llm && self.vision;
+        config.llm.vision = self.llm && self.vision && !self.text_only;
         config.llm.disable_hint = true;
     }
 }
@@ -4255,21 +4305,42 @@ fn request_scope(request: &workspace::BlockedRequest) -> String {
 fn ensure_asr_capability(
     environment: &crate::backend::Environment,
     provider: course2md::config::AsrProvider,
+    model: &str,
 ) -> Result<()> {
-    use course2md::config::AsrProvider;
+    use course2md::config::{AsrProvider, LocalEngine, model_engine};
     match provider {
         AsrProvider::Coreml => ensure!(
             environment.apple,
             course2md::tr!("Apple 识别组件不可用，请选择其他识别方式")
         ),
-        AsrProvider::Gpu => ensure!(
-            environment.llama && environment.gpu.is_some(),
-            course2md::tr!("没有检测到可用的 GPU 识别引擎。请选择 CPU 或其他本机识别方式。")
-        ),
-        AsrProvider::Cpu => ensure!(
-            environment.llama,
-            course2md::tr!("CPU 识别引擎尚未安装。请在设置的「应用」中查看安装方法。")
-        ),
+        AsrProvider::Gpu => match model_engine(provider, model) {
+            LocalEngine::SherpaOnnx => ensure!(
+                environment.sherpa || course2md::sherpa::platform_runtime_asset().is_some(),
+                course2md::tr!("缺少 SenseVoice 运行库（sherpa-onnx），请安装后重试或改用在线语音服务。")
+            ),
+            LocalEngine::WhisperCpp => ensure!(
+                environment.whisper,
+                course2md::tr!("Whisper 模型需要 whisper-cli。请安装 whisper.cpp，或改用 SenseVoice。")
+            ),
+            _ => ensure!(
+                environment.llama && environment.gpu.is_some(),
+                course2md::tr!("没有检测到可用的 GPU 识别引擎。请选择 CPU 或其他本机识别方式。")
+            ),
+        },
+        AsrProvider::Cpu => match model_engine(provider, model) {
+            LocalEngine::SherpaOnnx => ensure!(
+                environment.sherpa || course2md::sherpa::platform_runtime_asset().is_some(),
+                course2md::tr!("缺少 SenseVoice 运行库（sherpa-onnx），请安装后重试或改用在线语音服务。")
+            ),
+            LocalEngine::WhisperCpp => ensure!(
+                environment.whisper,
+                course2md::tr!("Whisper 模型需要 whisper-cli。请安装 whisper.cpp，或改用 SenseVoice。")
+            ),
+            _ => ensure!(
+                environment.llama,
+                course2md::tr!("Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。")
+            ),
+        },
         AsrProvider::Npu => ensure!(
             environment.npu,
             course2md::tr!("没有检测到可用的 Intel NPU 识别环境。请选择其他本机识别方式。")
@@ -4279,11 +4350,40 @@ fn ensure_asr_capability(
     Ok(())
 }
 
+/// 授权校验：提交本地语音识别任务前，必须确认模型已经就绪或已关联有效外部目录，
+/// 绝不在未获用户明确确认时悄悄下载模型。
+fn ensure_local_model_installed(
+    provider: course2md::config::AsrProvider,
+    model: &str,
+    root: &std::path::Path,
+    linked_dirs: &[PathBuf],
+) -> Result<()> {
+    use course2md::models::status::CacheState;
+    let status = course2md::models::status::inspect_with_links(provider, model, root, linked_dirs)?;
+    let label = course2md::config::model_label(model);
+    match status.state {
+        CacheState::Loaded | CacheState::Cached => Ok(()),
+        CacheState::Missing => anyhow::bail!(course2md::tr!(
+            "本地模型 {} 尚未下载。请先在右侧「处理选项」或设置中确认下载模型，或关联已有模型文件夹。",
+            label
+        )),
+        CacheState::Partial => anyhow::bail!(course2md::tr!(
+            "本地模型 {} 文件不完整。请先在右侧「处理选项」或设置中继续下载并校验，或关联已有模型文件夹。",
+            label
+        )),
+        CacheState::Unsupported => anyhow::bail!(course2md::tr!(
+            "所选识别方式不支持模型 {}，请更换模型。",
+            label
+        )),
+    }
+}
+
 /// 未显式选择模型时按识别方式补默认模型（NPU 走专属解析）。import_ui 的
 /// import_model_request 与两个计划构造函数共用同一回填规则。
-pub(crate) fn fill_default_asr_model(
+pub(crate) fn fill_default_asr_model_with(
     config: &mut course2md::settings::ConfigFile,
     provider: course2md::config::AsrProvider,
+    recommended_local: &str,
 ) {
     use course2md::config::AsrProvider;
     if provider != AsrProvider::Api
@@ -4295,6 +4395,8 @@ pub(crate) fn fill_default_asr_model(
     {
         config.defaults.asr_model = Some(if provider == AsrProvider::Npu {
             course2md::npu::resolve_npu_model(None)
+        } else if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) {
+            recommended_local.to_owned()
         } else {
             course2md::config::DEFAULT_ASR_MODEL.into()
         });
@@ -5158,5 +5260,81 @@ mod tests {
             super::actionable_task_count(&[task, completed, history, running]),
             2
         );
+    }
+
+    #[test]
+    fn ensure_local_model_installed_blocks_missing_and_partial_and_accepts_linked_cache() {
+        let dir = tempfile::tempdir().unwrap();
+        let primary = dir.path().join("primary");
+        let linked = dir.path().join("linked");
+        std::fs::create_dir_all(&primary).unwrap();
+        std::fs::create_dir_all(&linked).unwrap();
+
+        // Missing model is blocked cleanly.
+        let err = super::ensure_local_model_installed(
+            course2md::config::AsrProvider::Cpu,
+            "sensevoice",
+            &primary,
+            &[],
+        )
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("尚未下载"));
+
+        // Partial / corrupted model is also blocked cleanly.
+        let partial_dir = primary.join("sensevoice");
+        std::fs::create_dir_all(&partial_dir).unwrap();
+        std::fs::write(partial_dir.join("model.int8.onnx"), b"truncated").unwrap();
+        let err = super::ensure_local_model_installed(
+            course2md::config::AsrProvider::Cpu,
+            "sensevoice",
+            &primary,
+            &[],
+        )
+        .unwrap_err();
+        assert!(format!("{err:#}").contains("不完整"));
+
+        // Valid linked directory satisfies readiness without copying into primary.
+        let ext = linked.join("sherpa-onnx-sense-voice-zh-en-ja-ko-yue-2024-07-17");
+        std::fs::create_dir_all(&ext).unwrap();
+        let model_file = ext.join("model.int8.onnx");
+        let tokens_file = ext.join("tokens.txt");
+        let f = std::fs::File::create(&model_file).unwrap();
+        f.set_len(11_000_000).unwrap();
+        std::fs::write(&tokens_file, vec![b'a'; 2048]).unwrap();
+        super::ensure_local_model_installed(
+            course2md::config::AsrProvider::Cpu,
+            "sensevoice",
+            &dir.path().join("empty_primary"),
+            &[linked],
+        )
+        .expect("linked complete model should pass");
+    }
+
+    #[test]
+    fn text_only_option_disables_keep_video_and_vision_in_config() {
+        let mut config = course2md::settings::ConfigFile::default();
+        let opts = crate::ConversionOptions {
+            llm: true,
+            vision: true,
+            keep_video: true,
+            text_only: true,
+            ..Default::default()
+        };
+        opts.apply_to(&mut config);
+        assert_eq!(config.defaults.text_only, Some(true));
+        assert_eq!(config.defaults.keep_video, Some(false));
+        assert!(!config.llm.vision);
+
+        let illustrated = crate::ConversionOptions {
+            llm: true,
+            vision: true,
+            keep_video: true,
+            text_only: false,
+            ..Default::default()
+        };
+        illustrated.apply_to(&mut config);
+        assert_eq!(config.defaults.text_only, Some(false));
+        assert_eq!(config.defaults.keep_video, Some(true));
+        assert!(config.llm.vision);
     }
 }

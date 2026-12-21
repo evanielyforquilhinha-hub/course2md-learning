@@ -58,6 +58,35 @@ impl Desktop {
                 .is_some_and(|one| !SUBTITLE_LANGUAGES.iter().any(|(id, _)| id == one));
         let languages = group("language-settings", course2md::tr!("字幕与识别"))
             .child(settings_stacked_row(
+                "default-note-mode-label",
+                course2md::tr!("笔记形式"),
+                if value.options.text_only.unwrap_or(false) {
+                    course2md::tr!(
+                        "纯文字模式：跳过画面截图；在线视频有字幕不下载视频，无字幕优先仅下音轨"
+                    )
+                } else {
+                    course2md::tr!("图文笔记：保留视频画面与关键帧截图，适合带板书或 PPT 的课程")
+                },
+                self.setting_choices("default-note-mode", course2md::tr!("笔记形式"))
+                    .options([
+                        ("illustrated", course2md::tr!("图文笔记")),
+                        ("text_only", course2md::tr!("纯文字")),
+                    ])
+                    .icon("illustrated", icons::grid_view())
+                    .icon("text_only", icons::subtitles())
+                    .full_width()
+                    .selected(if value.options.text_only.unwrap_or(false) {
+                        "text_only"
+                    } else {
+                        "illustrated"
+                    })
+                    .on_change(cx.listener(|this, selected: &SharedString, _, cx| {
+                        let mut next = this.generation_edit_base();
+                        next.options.text_only = Some(selected.as_ref() == "text_only");
+                        this.commit_generation(next, cx);
+                    })),
+            ))
+            .child(settings_stacked_row(
                 "default-text-source-label",
                 course2md::tr!("文字来源"),
                 match value.options.transcript_source {
@@ -693,7 +722,14 @@ impl Desktop {
             .options
             .asr_model
             .as_deref()
-            .unwrap_or(course2md::config::DEFAULT_ASR_MODEL);
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| {
+                if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) {
+                    self.recommended_local_model()
+                } else {
+                    course2md::config::DEFAULT_ASR_MODEL
+                }
+            });
         let canonical = course2md::config::canonical_model(provider, selected).ok();
         let models = local_models(provider);
         let picker = if let [only] = models {

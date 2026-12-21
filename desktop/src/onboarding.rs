@@ -251,7 +251,12 @@ fn apply_provider_choice(
     if model_supported(resolved, model) {
         return None;
     }
-    let previous = std::mem::replace(model, course2md::config::DEFAULT_ASR_MODEL.into());
+    let fallback = if matches!(resolved, AsrProvider::Cpu | AsrProvider::Gpu) {
+        course2md::config::RECOMMENDED_NEW_LOCAL_MODEL
+    } else {
+        course2md::config::DEFAULT_ASR_MODEL
+    };
+    let previous = std::mem::replace(model, fallback.into());
     Some(course2md::tr!(
         "{} 不支持「{}」，已改用 {}。",
         crate::provider_label(Some(resolved)),
@@ -275,7 +280,18 @@ fn local_model_choices(provider: AsrProvider, current: &str) -> Vec<ModelChoice>
             id: model.id.into(),
             label: model.label.into(),
             description: match model.id {
-                course2md::config::DEFAULT_ASR_MODEL => course2md::tr!("默认 · 更准确，占内存较多"),
+                course2md::config::SENSEVOICE_MODEL => {
+                    course2md::tr!("默认推荐 · 约 228 MB，CPU 速度快、中英混说准确")
+                }
+                course2md::config::DEFAULT_ASR_MODEL => {
+                    course2md::tr!("约 1.3 GB · 需要 llama-server，重口音表现稳健")
+                }
+                "whisper-small" => {
+                    course2md::tr!("约 181 MB · 需要 whisper-cli，多语言兼容好")
+                }
+                "whisper-base" => {
+                    course2md::tr!("约 57 MB · 需要 whisper-cli，最省空间")
+                }
                 "qwen3-0.6b" => course2md::tr!("更快，占内存较少"),
                 _ => "",
             },
@@ -390,11 +406,13 @@ impl Desktop {
         } else {
             generation.options.provider
         };
+        let recommended_model = self.recommended_local_model().to_owned();
         self.onboarding.model = generation
             .options
             .asr_model
             .clone()
-            .unwrap_or(course2md::config::DEFAULT_ASR_MODEL.into());
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or(recommended_model);
         self.onboarding.ai_proofread = generation.ai_proofread;
         self.onboarding.ai_summary = generation.ai_summary;
         let refs = self.preferences.default_refs();
@@ -807,12 +825,13 @@ impl Desktop {
             .model_status_request
             .clone()
             .unwrap_or_else(|| {
-                ModelRequest::new(
+                ModelRequest::with_links(
                     self.onboarding
                         .provider
                         .unwrap_or_else(|| self.recommended_local_provider()),
                     Some(&self.onboarding.model),
                     &model_dir_from(self.preferences.generation().options.model_dir.as_deref()),
+                    self.linked_model_dirs(),
                 )
             })
     }
@@ -2461,7 +2480,7 @@ mod tests {
             )
             .is_some()
         );
-        assert_eq!(model, "qwen3-1.7b");
+        assert_eq!(model, course2md::config::RECOMMENDED_NEW_LOCAL_MODEL);
         assert!(model_supported(AsrProvider::Cpu, &model));
     }
 

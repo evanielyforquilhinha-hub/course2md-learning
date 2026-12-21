@@ -46,10 +46,19 @@ pub(crate) struct Request {
     pub(crate) provider: AsrProvider,
     pub(crate) model: String,
     pub(crate) root: PathBuf,
+    pub(crate) linked_dirs: Vec<PathBuf>,
 }
 impl Request {
     /// Aliases share the canonical cache entry; an unsupported value is checked as typed.
     pub(crate) fn new(provider: AsrProvider, model: Option<&str>, root: &Path) -> Self {
+        Self::with_links(provider, model, root, Vec::new())
+    }
+    pub(crate) fn with_links(
+        provider: AsrProvider,
+        model: Option<&str>,
+        root: &Path,
+        linked_dirs: Vec<PathBuf>,
+    ) -> Self {
         let model = model
             .filter(|model| !model.trim().is_empty())
             .unwrap_or(course2md::config::DEFAULT_ASR_MODEL);
@@ -57,14 +66,22 @@ impl Request {
             provider,
             model: canonical_model(provider, model).unwrap_or_else(|_| model.to_owned()),
             root: root.into(),
+            linked_dirs,
         }
     }
     pub(crate) fn key(&self) -> String {
+        let links = self
+            .linked_dirs
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect::<Vec<_>>()
+            .join("|");
         format!(
-            "{}:{}:{}",
+            "{}:{}:{}:{}",
             self.provider.as_str(),
             self.model,
-            self.root.display()
+            self.root.display(),
+            links
         )
     }
 }
@@ -164,8 +181,8 @@ pub(crate) fn model_action_label(
     state: Option<&CacheState>,
 ) -> &'static str {
     match state {
-        Some(CacheState::Missing) => course2md::tr!("下载并准备模型"),
-        Some(CacheState::Partial) => course2md::tr!("继续准备模型"),
+        Some(CacheState::Missing) => course2md::tr!("确认下载模型"),
+        Some(CacheState::Partial) => course2md::tr!("继续下载并校验"),
         Some(CacheState::Loaded) => course2md::tr!("重新检查是否可用"),
         Some(CacheState::Cached) if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) => {
             course2md::tr!("检查模型文件")
@@ -182,6 +199,8 @@ pub(crate) enum DeviceIssue {
     AppleHardware,
     AppleRuntime,
     LlamaMissing,
+    WhisperMissing,
+    SherpaMissing,
     GpuAbsent,
     NpuDevice,
     NpuRuntime,
@@ -194,9 +213,11 @@ impl DeviceIssue {
             Self::AppleHardware => course2md::tr!("需要 Apple 芯片的 Mac"),
             Self::GpuAbsent => course2md::tr!("未检测到可用显卡"),
             Self::NpuDevice => course2md::tr!("未检测到 Intel NPU"),
-            Self::AppleRuntime | Self::LlamaMissing | Self::NpuRuntime => {
-                course2md::tr!("需要安装识别组件")
-            }
+            Self::AppleRuntime
+            | Self::LlamaMissing
+            | Self::WhisperMissing
+            | Self::SherpaMissing
+            | Self::NpuRuntime => course2md::tr!("需要安装识别组件"),
         }
     }
     /// The full explanation shown with repair actions.
@@ -207,7 +228,15 @@ impl DeviceIssue {
             Self::AppleRuntime => {
                 course2md::tr!("缺少 Apple 识别组件，请重新安装应用或改用其他方式")
             }
-            Self::LlamaMissing => course2md::tr!("缺少 GPU/CPU 识别组件 llama.cpp，安装后重新检查"),
+            Self::LlamaMissing => {
+                course2md::tr!("Qwen3 模型需要 llama-server，可安装 llama.cpp 或改用 SenseVoice")
+            }
+            Self::WhisperMissing => {
+                course2md::tr!("Whisper 模型需要 whisper-cli，可安装 whisper.cpp 或改用 SenseVoice")
+            }
+            Self::SherpaMissing => {
+                course2md::tr!("缺少 SenseVoice 运行组件（sherpa-onnx），请确认下载或改用其他方式")
+            }
             Self::GpuAbsent => course2md::tr!("未检测到可用显卡，可改用 CPU"),
             Self::NpuDevice => course2md::tr!("未检测到 Intel NPU，请改用其他方式"),
             Self::NpuRuntime => course2md::tr!("Intel NPU 识别需要 Python（uv），安装后重新检查"),
@@ -218,6 +247,13 @@ pub(crate) fn device_issue(
     provider: AsrProvider,
     environment: &crate::backend::Environment,
 ) -> Option<DeviceIssue> {
+    device_issue_for_model(provider, None, environment)
+}
+pub(crate) fn device_issue_for_model(
+    provider: AsrProvider,
+    model: Option<&str>,
+    environment: &crate::backend::Environment,
+) -> Option<DeviceIssue> {
     if !environment.engine {
         return Some(DeviceIssue::Engine);
     }
@@ -226,29 +262,90 @@ pub(crate) fn device_issue(
             Some(DeviceIssue::AppleHardware)
         }
         AsrProvider::Coreml if !environment.apple => Some(DeviceIssue::AppleRuntime),
-        AsrProvider::Gpu if !environment.llama => Some(DeviceIssue::LlamaMissing),
-        AsrProvider::Gpu if environment.gpu.is_none() => Some(DeviceIssue::GpuAbsent),
-        AsrProvider::Cpu if !environment.llama => Some(DeviceIssue::LlamaMissing),
+        AsrProvider::Gpu => {
+            let model = model.unwrap_or(course2md::config::DEFAULT_ASR_MODEL);
+            match course2md::config::model_engine(provider, model) {
+                course2md::config::LocalEngine::SherpaOnnx => {
+                    if !environment.sherpa && course2md::sherpa::platform_runtime_asset().is_none()
+                    {
+                        Some(DeviceIssue::SherpaMissing)
+                    } else {
+                        None
+                    }
+                }
+                course2md::config::LocalEngine::WhisperCpp => {
+                    (!environment.whisper).then_some(DeviceIssue::WhisperMissing)
+                }
+                _ => {
+                    if !environment.llama {
+                        Some(DeviceIssue::LlamaMissing)
+                    } else if environment.gpu.is_none() {
+                        Some(DeviceIssue::GpuAbsent)
+                    } else {
+                        None
+                    }
+                }
+            }
+        }
+        AsrProvider::Cpu => {
+            let model = model.unwrap_or(course2md::config::SENSEVOICE_MODEL);
+            match course2md::config::model_engine(provider, model) {
+                course2md::config::LocalEngine::SherpaOnnx => {
+                    if !environment.sherpa && course2md::sherpa::platform_runtime_asset().is_none()
+                    {
+                        Some(DeviceIssue::SherpaMissing)
+                    } else {
+                        None
+                    }
+                }
+                course2md::config::LocalEngine::WhisperCpp => {
+                    (!environment.whisper).then_some(DeviceIssue::WhisperMissing)
+                }
+                _ => (!environment.llama).then_some(DeviceIssue::LlamaMissing),
+            }
+        }
         AsrProvider::Npu if !environment.npu_device => Some(DeviceIssue::NpuDevice),
         AsrProvider::Npu if !environment.npu_runtime => Some(DeviceIssue::NpuRuntime),
         _ => None,
     }
 }
 impl Desktop {
+    pub(crate) fn linked_model_dirs(&self) -> Vec<PathBuf> {
+        self.preferences
+            .generation()
+            .options
+            .linked_model_dirs
+            .clone()
+    }
+
+    pub(crate) fn recommended_local_model(&self) -> &'static str {
+        let defaults = &self.preferences.generation().options;
+        let root = model_dir_from(defaults.model_dir.as_deref());
+        let (model, reused_qwen) =
+            course2md::models::recommend_local_model(&root, &defaults.linked_model_dirs);
+        if reused_qwen && self.environment.as_ref().is_none_or(|env| env.llama) {
+            model
+        } else {
+            course2md::config::RECOMMENDED_NEW_LOCAL_MODEL
+        }
+    }
+
     pub(crate) fn setup_model_snapshot(
         &self,
         provider: AsrProvider,
         model: Option<&str>,
         root: &Path,
     ) -> ModelSetupSnapshot {
-        let key = Request::new(provider, model, root).key();
+        let linked = self.linked_model_dirs();
+        let req = Request::with_links(provider, model, root, linked);
+        let key = req.key();
         let state = &self.settings_ui.model_diagnostics;
         let entry = state.entries.get(&key);
         let outcome = state.outcome.as_ref().filter(|outcome| outcome.key == key);
         ModelSetupSnapshot {
             checking: entry.is_none_or(Entry::checking),
             result: entry.and_then(|entry| entry.result.clone()),
-            device_issue: self.model_device_issue(provider),
+            device_issue: self.model_device_issue_for(provider, Some(&req.model)),
             preparing: self.is_preparing(&key),
             notice: outcome.map(|outcome| (outcome.message.clone(), outcome.error)),
             cancelled: outcome.is_some_and(|outcome| outcome.cancelled),
@@ -273,17 +370,31 @@ impl Desktop {
         root: &Path,
         cx: &mut Context<Self>,
     ) {
-        self.begin_model_preparation(Request::new(provider, model, root), cx);
+        let linked = self.linked_model_dirs();
+        self.begin_model_preparation(Request::with_links(provider, model, root, linked), cx);
     }
 
     fn default_model_request(&self) -> Request {
         let defaults = &self.preferences.generation().options;
-        Request::new(
-            defaults
-                .provider
-                .unwrap_or_else(|| self.recommended_local_provider()),
-            defaults.asr_model.as_deref(),
+        let provider = defaults
+            .provider
+            .unwrap_or_else(|| self.recommended_local_provider());
+        let model = defaults
+            .asr_model
+            .as_deref()
+            .filter(|m| !m.trim().is_empty())
+            .unwrap_or_else(|| {
+                if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) {
+                    self.recommended_local_model()
+                } else {
+                    course2md::config::DEFAULT_ASR_MODEL
+                }
+            });
+        Request::with_links(
+            provider,
+            Some(model),
             &model_dir_from(defaults.model_dir.as_deref()),
+            defaults.linked_model_dirs.clone(),
         )
     }
     pub fn ensure_model_diagnostic(
@@ -293,7 +404,8 @@ impl Desktop {
         root: &Path,
         cx: &mut Context<Self>,
     ) {
-        let request = Request::new(provider, model, root);
+        let linked = self.linked_model_dirs();
+        let request = Request::with_links(provider, model, root, linked);
         if request.provider == AsrProvider::Api {
             return;
         }
@@ -333,9 +445,13 @@ impl Desktop {
         // inspect() 会对数 GB 的模型文件做同步 SHA-256，必须离开 executor；
         // 见 crate::spawn_blocking_io 的说明
         let work = crate::spawn_blocking_io(move || {
-            let result =
-                course2md::models::status::inspect(request.provider, &request.model, &request.root)
-                    .map_err(|error| format!("{error:#}"));
+            let result = course2md::models::status::inspect_with_links(
+                request.provider,
+                &request.model,
+                &request.root,
+                &request.linked_dirs,
+            )
+            .map_err(|error| format!("{error:#}"));
             let directories = result
                 .as_ref()
                 .ok()
@@ -460,13 +576,62 @@ impl Desktop {
     pub(crate) fn engine_issue(&self, provider: AsrProvider) -> Option<DeviceIssue> {
         device_issue(provider, self.environment.as_ref()?)
     }
-    fn model_device_issue(&self, provider: AsrProvider) -> Option<String> {
-        self.engine_issue(provider)
+    pub(crate) fn engine_issue_for(
+        &self,
+        provider: AsrProvider,
+        model: Option<&str>,
+    ) -> Option<DeviceIssue> {
+        device_issue_for_model(provider, model, self.environment.as_ref()?)
+    }
+    fn model_device_issue_for(&self, provider: AsrProvider, model: Option<&str>) -> Option<String> {
+        self.engine_issue_for(provider, model)
             .map(|issue| issue.message().to_owned())
     }
-    fn model_runtime_repair(&self, provider: AsrProvider, key: &str) -> Div {
+    /// 关联已有外部模型文件夹（只检查用户手选目录，不全盘扫描；解除关联不删除磁盘文件）。
+    pub(crate) fn link_external_model_dir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let paths = cx.prompt_for_paths(PathPromptOptions {
+            files: false,
+            directories: true,
+            multiple: false,
+            prompt: Some(course2md::tr!("选择已有模型文件夹（仅关联，不会搬动或删除文件）").into()),
+        });
+        cx.spawn_in(window, async move |this, cx| {
+            let Ok(Ok(Some(selected))) = paths.await else {
+                return;
+            };
+            let Some(folder) = selected.into_iter().next() else {
+                return;
+            };
+            let _ = this.update(cx, |this, cx| {
+                let mut next = this.generation_edit_base();
+                if !next.options.linked_model_dirs.contains(&folder) {
+                    next.options.linked_model_dirs.push(folder);
+                    if this.commit_generation(next, cx) {
+                        this.refresh_model_diagnostics(cx);
+                    }
+                }
+            });
+        })
+        .detach();
+    }
+    /// 解除外部模型目录关联（仅从配置列表移除引用，绝不删除磁盘上的外部模型文件）。
+    pub(crate) fn unlink_external_model_dir(&mut self, dir: &Path, cx: &mut Context<Self>) {
+        let mut next = self.generation_edit_base();
+        let before = next.options.linked_model_dirs.len();
+        next.options.linked_model_dirs.retain(|p| p != dir);
+        if next.options.linked_model_dirs.len() != before && self.commit_generation(next, cx) {
+            self.refresh_model_diagnostics(cx);
+        }
+    }
+    fn model_runtime_repair(
+        &self,
+        provider: AsrProvider,
+        model: &str,
+        key: &str,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let mut view = v_flex().w_full().min_w_0().gap_2();
-        let issue = self.engine_issue(provider);
+        let issue = self.engine_issue_for(provider, Some(model));
         if matches!(issue, Some(DeviceIssue::Engine | DeviceIssue::AppleRuntime)) {
             return view.child(
                 control(SharedString::from(format!("model-reinstall-{key}")))
@@ -475,9 +640,59 @@ impl Desktop {
                     .label(course2md::tr!("下载完整应用"))
                     .self_start()
                     .on_click(|_, _, cx| {
-                        cx.open_url("https://github.com/mizorewww/course2md/releases")
+                        cx.open_url(
+                            "https://github.com/evanielyforquilhinha-hub/course2md-learning/releases",
+                        )
                     }),
             );
+        }
+        if matches!(
+            issue,
+            Some(DeviceIssue::LlamaMissing | DeviceIssue::WhisperMissing)
+        ) {
+            view = view.child(
+                control(SharedString::from(format!(
+                    "model-switch-sensevoice-{key}"
+                )))
+                .settings_text()
+                .primary()
+                .icon(icons::mic())
+                .label(course2md::tr!("改用 SenseVoice（默认推荐）"))
+                .self_start()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let mut next = this.generation_edit_base();
+                    next.select_provider(Some(AsrProvider::Cpu));
+                    next.options.asr_model = Some(course2md::config::SENSEVOICE_MODEL.into());
+                    next.local_model_draft = None;
+                    if this.commit_generation(next, cx) {
+                        this.refresh_model_diagnostics(cx);
+                    }
+                })),
+            );
+        }
+        if issue == Some(DeviceIssue::WhisperMissing) {
+            view = view
+                .child(
+                    control(SharedString::from(format!(
+                        "model-whisper-install-help-{key}"
+                    )))
+                    .settings_text()
+                    .icon(icons::external_link())
+                    .label(course2md::tr!("查看 whisper.cpp 安装说明"))
+                    .self_start()
+                    .on_click(|_, _, cx| {
+                        cx.open_url("https://github.com/ggml-org/whisper.cpp/releases")
+                    }),
+                )
+                .child(
+                    settings_value(
+                        SharedString::from(format!("model-whisper-path-help-{key}")),
+                        course2md::tr!(
+                            "安装 whisper.cpp，确保可在终端运行 whisper-cli，或直接改用内置支持的 SenseVoice"
+                        ),
+                    )
+                    .text_sm(),
+                );
         }
         if issue == Some(DeviceIssue::LlamaMissing) {
             view = view.child(
@@ -564,7 +779,8 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let request = Request::new(provider, model, root);
+        let linked = self.linked_model_dirs();
+        let request = Request::with_links(provider, model, root, linked);
         let key = request.key();
         let entry = self.settings_ui.model_diagnostics.entries.get(&key);
         let checking = entry.is_none_or(Entry::checking);
@@ -602,7 +818,7 @@ impl Desktop {
     ) -> (Div, Option<Div>, Option<AnyElement>) {
         let key = request.key();
         let entry = self.settings_ui.model_diagnostics.entries.get(&key);
-        let device_issue = self.model_device_issue(provider);
+        let device_issue = self.model_device_issue_for(provider, Some(&request.model));
         let mut cache_details = None;
         let mut cache_action = None;
         let mut view = v_flex().w_full().min_w_0();
@@ -639,7 +855,7 @@ impl Desktop {
                     )
                     .text_color(color(DANGER)),
                 ))
-                .child(self.model_runtime_repair(provider, &key));
+                .child(self.model_runtime_repair(provider, &request.model, &key, cx));
         }
         let checking = entry.is_none_or(Entry::checking);
         let status = entry
@@ -693,6 +909,77 @@ impl Desktop {
                 badge(kind).text_size(TEXT_SETTINGS_AUX).child(label),
                 false,
             ));
+            if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) {
+                let plan = course2md::models::install_plan(
+                    &request.model,
+                    &request.root,
+                    &request.linked_dirs,
+                );
+                let download_summary = if plan.total_download_bytes == 0 {
+                    if plan.is_external {
+                        course2md::tr!("已复用外部模型（无需下载；解除关联不会删除文件）").into()
+                    } else {
+                        course2md::tr!("已就绪（无需下载）").into()
+                    }
+                } else if plan.runtime_download_bytes > 0 {
+                    course2md::tr!(
+                        "约 {}（含识别运行库 {}）",
+                        crate::activity::bytes(plan.total_download_bytes),
+                        crate::activity::bytes(plan.runtime_download_bytes)
+                    )
+                } else {
+                    course2md::tr!("约 {}", crate::activity::bytes(plan.total_download_bytes))
+                };
+                view = view
+                    .child(settings_detail_row(
+                        SharedString::from(format!("model-pros-label-{key}")),
+                        course2md::tr!("特点"),
+                        settings_value(
+                            SharedString::from(format!("model-pros-{key}")),
+                            plan.pros,
+                        )
+                        .text_size(TEXT_SETTINGS_AUX),
+                    ))
+                    .child(settings_detail_row(
+                        SharedString::from(format!("model-cons-label-{key}")),
+                        course2md::tr!("注意"),
+                        settings_value(
+                            SharedString::from(format!("model-cons-{key}")),
+                            plan.cons,
+                        )
+                        .text_size(TEXT_SETTINGS_AUX)
+                        .text_color(color(GRAY)),
+                    ))
+                    .child(settings_detail_row(
+                        SharedString::from(format!("model-download-size-label-{key}")),
+                        course2md::tr!("需下载量"),
+                        settings_value(
+                            SharedString::from(format!("model-download-size-{key}")),
+                            download_summary,
+                        )
+                        .text_size(TEXT_SETTINGS_AUX),
+                    ))
+                    .child(settings_detail_row(
+                        SharedString::from(format!("model-source-label-{key}")),
+                        course2md::tr!("来源"),
+                        settings_value(
+                            SharedString::from(format!("model-source-{key}")),
+                            plan.source,
+                        )
+                        .text_size(TEXT_SETTINGS_AUX)
+                        .text_color(color(GRAY)),
+                    ))
+                    .child(settings_detail_row(
+                        SharedString::from(format!("model-dest-label-{key}")),
+                        course2md::tr!("保存位置"),
+                        settings_value(
+                            SharedString::from(format!("model-dest-{key}")),
+                            plan.destination.display().to_string(),
+                        )
+                        .text_size(TEXT_SETTINGS_AUX)
+                        .text_color(color(GRAY)),
+                    ));
+            }
             if let Some(description) = description {
                 view = view.child(
                     theme::supporting_info(
@@ -854,7 +1141,7 @@ impl Desktop {
         let request = request.clone();
         let provider = request.provider;
         let key = &request.key();
-        let device_issue = self.engine_issue(provider);
+        let device_issue = self.engine_issue_for(provider, Some(&request.model));
         let active = self.is_preparing(key);
         let request_for_check = request.clone();
         let recheck = outline_pill(SharedString::from(format!("recheck-model-{key}")))
@@ -865,11 +1152,54 @@ impl Desktop {
             .on_click(cx.listener(move |this, _, _, cx| {
                 this.check_model_request(request_for_check.clone(), true, cx)
             }));
+        let link_external = outline_pill(SharedString::from(format!("link-model-dir-{key}")))
+            .settings_text()
+            .icon(icons::folder_open())
+            .label(course2md::tr!("关联已有模型文件夹"))
+            .disabled(active)
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.link_external_model_dir(window, cx);
+            }));
         let mut actions = h_flex().w_full().min_w_0().gap_2().flex_wrap();
 
         let prepare_allowed = self.environment.is_some()
             && device_issue.is_none()
             && status.is_some_and(|status| status.can_prepare);
+        if !request.linked_dirs.is_empty() {
+            let mut linked_list = v_flex().w_full().min_w_0().gap_2();
+            for (idx, dir) in request.linked_dirs.iter().enumerate() {
+                let dir_to_remove = dir.clone();
+                linked_list = linked_list.child(
+                    h_flex()
+                        .w_full()
+                        .min_w_0()
+                        .gap_2()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            settings_value(
+                                SharedString::from(format!("linked-model-dir-{key}-{idx}")),
+                                course2md::tr!("已关联外部目录：{}", dir.display()),
+                            )
+                            .flex_1()
+                            .min_w_0()
+                            .text_size(TEXT_SETTINGS_AUX)
+                            .text_color(color(GRAY)),
+                        )
+                        .child(
+                            quiet(SharedString::from(format!("unlink-model-dir-{key}-{idx}")))
+                                .settings_text()
+                                .icon(icons::close())
+                                .label(course2md::tr!("解除关联"))
+                                .tooltip(course2md::tr!("仅解除关联，不删除磁盘上的外部模型文件"))
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.unlink_external_model_dir(&dir_to_remove, cx);
+                                })),
+                        ),
+                );
+            }
+            extras.push(linked_list.into_any_element());
+        }
         if active {
             extras.push(
                 h_flex()
@@ -961,7 +1291,7 @@ impl Desktop {
                 );
             }
         }
-        (actions.child(recheck), extras)
+        (actions.child(link_external).child(recheck), extras)
     }
 
     pub(super) fn model_diagnostics_panel(
@@ -1089,6 +1419,26 @@ impl Desktop {
                 },
             ),
             (
+                "sherpa-runtime",
+                course2md::tr!("SenseVoice 运行库"),
+                if environment.sherpa {
+                    course2md::tr!("已检测到")
+                } else if course2md::sherpa::platform_runtime_asset().is_some() {
+                    course2md::tr!("未安装（确认下载模型时一并按需安装）")
+                } else {
+                    course2md::tr!("未检测到")
+                },
+            ),
+            (
+                "whisper-runtime",
+                course2md::tr!("Whisper 运行库"),
+                if environment.whisper {
+                    course2md::tr!("已检测到")
+                } else {
+                    course2md::tr!("未检测到（仅 Whisper 模型需要）")
+                },
+            ),
+            (
                 "gpu-device",
                 "GPU",
                 environment.gpu.as_deref().unwrap_or(if environment.llama {
@@ -1156,7 +1506,10 @@ impl Desktop {
                 ),
             ));
         }
-        if self.model_device_issue(request.provider).is_some() {
+        if self
+            .model_device_issue_for(request.provider, Some(&request.model))
+            .is_some()
+        {
             hardware = hardware.child(
                 h_flex().gap_2().flex_wrap().children(
                     alternatives
@@ -1174,8 +1527,13 @@ impl Desktop {
                                 move |this, _, _, cx| {
                                     let mut value = this.generation_edit_base();
                                     value.select_provider(Some(provider));
-                                    value.options.asr_model =
-                                        Some(course2md::config::DEFAULT_ASR_MODEL.into());
+                                    value.options.asr_model = Some(
+                                        if matches!(provider, AsrProvider::Cpu | AsrProvider::Gpu) {
+                                            this.recommended_local_model().into()
+                                        } else {
+                                            course2md::config::DEFAULT_ASR_MODEL.into()
+                                        },
+                                    );
                                     if this.commit_generation(value, cx) {
                                         this.refresh_model_diagnostics(cx);
                                     }
@@ -1209,7 +1567,7 @@ impl Desktop {
         if request.provider == AsrProvider::Api {
             return (true, course2md::tr!("使用语音服务识别").into());
         }
-        if self.model_device_issue(request.provider).is_some() {
+        if self.model_device_issue_for(request.provider, Some(&request.model)).is_some() {
             return (
                 false,
                 course2md::tr!("所选识别方式暂不可用，可在模型管理中查看原因").into(),
@@ -1238,7 +1596,7 @@ impl Desktop {
                 (true, cache_state_label(*state).1.into())
             }
             Some(CacheState::Missing | CacheState::Partial) => {
-                (true, course2md::tr!("首次识别时会自动下载所选模型").into())
+                (false, course2md::tr!("尚未安装，确认后按需下载").into())
             }
             Some(CacheState::Unsupported) => (
                 false,

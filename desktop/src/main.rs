@@ -159,6 +159,8 @@ struct ConversionOptions {
     #[serde(default)]
     vision: bool,
     keep_video: bool,
+    #[serde(default)]
+    text_only: bool,
     formats: [bool; 3],
 }
 
@@ -168,6 +170,7 @@ impl ConversionOptions {
         let source_mode = config.defaults.transcript_source.unwrap_or_default();
         let llm = config.llm.enabled;
         let keep_video = config.defaults.keep_video.unwrap_or(false);
+        let text_only = config.defaults.text_only.unwrap_or(false);
         let formats = config
             .defaults
             .formats
@@ -188,6 +191,7 @@ impl ConversionOptions {
             summarize: config.llm.summarize,
             vision: config.llm.vision,
             keep_video,
+            text_only,
             formats,
         }
     }
