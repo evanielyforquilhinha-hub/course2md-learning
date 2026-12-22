@@ -116,7 +116,6 @@ impl Desktop {
         )
         .on_click(cx.listener(|this, _, window, cx| {
             if this.prepare_workbench_input(window, cx) {
-                this.generation_options_open = true;
                 this.navigate(Page::New, cx);
             }
         }));
@@ -165,6 +164,7 @@ impl Desktop {
         .on_click(cx.listener(|this, _, window, cx| {
             this.open_settings(window, cx);
         }));
+        // 侧栏与主画布共用同一温润纸底，仅以极细分割线区分层级，消除左右割裂感
         v_flex()
             .id("primary-sidebar")
             .w(px(sidebar_width(window)))
@@ -173,7 +173,7 @@ impl Desktop {
             .flex_shrink_0()
             .p(px(12.))
             .gap_2()
-            .bg(color(INSET))
+            .bg(color(CANVAS))
             .border_r_1()
             .border_color(color(HAIRLINE))
             .child(
@@ -181,14 +181,21 @@ impl Desktop {
                     .min_h(px(48.))
                     .flex_shrink_0()
                     .items_center()
+                    .gap_2()
                     .px_2()
-                    .when(compact, |view| view.child(icons::book_open().size_6()))
+                    .child(
+                        icons::book_open()
+                            .size(rems(20. / 14.))
+                            .flex_shrink_0()
+                            .text_color(color(ACCENT)),
+                    )
                     .when(!compact, |view| {
                         view.child(
                             div()
-                                .text_size(TEXT_TITLE)
+                                .text_size(rems(16. / 14.))
                                 .font_weight(FontWeight::SEMIBOLD)
-                                .child("course2md"),
+                                .text_color(color(INK))
+                                .child("Course2MD"),
                         )
                     }),
             )

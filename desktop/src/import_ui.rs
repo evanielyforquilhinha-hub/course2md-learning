@@ -1213,15 +1213,133 @@ impl Desktop {
                         this.switch_source_kind(value.as_ref() == "online", window, cx);
                     })),
             )
+            .when(self.online, |row| {
+                // 在「视频链接」页也直接给一个轻入口，想选本地视频一步直达，不必先切标签
+                row.child(
+                    quiet("quick-pick-local-video")
+                        .icon(icons::folder_open())
+                        .label(course2md::tr!("选本地视频"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.switch_source_kind(false, window, cx);
+                            this.pick_video(window, cx);
+                        })),
+                )
+            })
+    }
+
+    /// 创作卡片底部极简快捷栏：高频切换（图文/纯文字）与本机语音状态单行齐平，
+    /// 进阶配置（AI 校对/摘要/讲义/导出）收纳在右侧「更多选项」抽屉，平时零打扰。
+    fn workbench_quick_bar(&self, cx: &mut Context<Self>) -> Div {
+        // 使用内容宽度自适应（不强行撑满整行），避免把语音状态挤换行
+        let note_mode =
+            SingleChoiceGroup::new("workbench-quick-note-mode", course2md::tr!("笔记形式"))
+                .options([
+                    ("illustrated", course2md::tr!("图文笔记")),
+                    ("text_only", course2md::tr!("纯文字")),
+                ])
+                .icon("illustrated", icons::grid_view())
+                .icon("text_only", icons::subtitles())
+                .selected(if self.task_options.text_only {
+                    "text_only"
+                } else {
+                    "illustrated"
+                })
+                .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                    this.task_options.text_only = value.as_ref() == "text_only";
+                    this.save_current_draft(cx);
+                    cx.notify();
+                }));
+
+        let cloud = self.task_options.uses_cloud_provider();
+        let cloud_missing = cloud && self.selected_task_service(ServicePurpose::Speech).is_none();
+
+        let speech_chip: AnyElement = if cloud_missing {
+            h_flex()
+                .gap_2()
+                .items_center()
+                .flex_wrap()
+                .child(badge(BadgeKind::Warning).child(course2md::tr!("在线语音未配置")))
+                .child(
+                    outline_pill("workbench-switch-local-speech")
+                        .icon(icons::computer())
+                        .label(course2md::tr!("切回本机免费识别（SenseVoice）"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.task_options.provider = None;
+                            this.persist_task_options(cx);
+                        })),
+                )
+                .into_any_element()
+        } else if cloud {
+            badge(BadgeKind::Neutral)
+                .child(course2md::tr!("语音：在线接口"))
+                .into_any_element()
+        } else {
+            let (provider, model, root) = self.import_model_request();
+            let snapshot = self.setup_model_snapshot(provider, Some(&model), &root);
+            let missing_downloadable = snapshot.device_issue.is_none()
+                && !snapshot.checking
+                && !snapshot.preparing
+                && snapshot.result.as_ref().is_some_and(|result| {
+                    result.as_ref().is_ok_and(|status| {
+                        status.state == course2md::models::status::CacheState::Missing
+                            && status.can_prepare
+                            && status.last_error.is_none()
+                    })
+                });
+            let mut row = h_flex().gap_2().items_center().flex_wrap().child(
+                badge(BadgeKind::Neutral).child(course2md::tr!(
+                    "无字幕时：本机 · {}",
+                    course2md::config::model_label(&model)
+                )),
+            );
+            if missing_downloadable {
+                let prepare_model = model.clone();
+                let prepare_root = root.clone();
+                row = row.child(
+                    quiet("workbench-quick-download-model")
+                        .icon(icons::download())
+                        .label(course2md::tr!("预下载语音包"))
+                        .disabled(self.job.is_some())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.prepare_setup_model(
+                                provider,
+                                Some(&prepare_model),
+                                &prepare_root,
+                                cx,
+                            );
+                        })),
+                );
+            }
+            row.into_any_element()
+        };
+
+        // 三枚直接子元素自然流式排布：宽屏单行齐平，窄屏自动折成工整两行且「更多选项」始终靠右
+        h_flex()
+            .w_full()
+            .min_w_0()
+            .pt_3()
+            .border_t_1()
+            .border_color(color(HAIRLINE))
+            .flex_wrap()
+            .items_center()
+            .gap_2()
+            .child(note_mode)
+            .child(speech_chip)
             .child(
-                nav_action("generation-options", self.generation_options_open, cx)
-                    .icon(icons::tune())
-                    .label(course2md::tr!("处理选项"))
-                    .accessibility_label(course2md::tr!("处理选项"))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.generation_options_open = !this.generation_options_open;
-                        cx.notify();
-                    })),
+                div().ml_auto().flex_shrink_0().child(
+                    nav_action("generation-options", self.generation_options_open, cx)
+                        .icon(icons::tune())
+                        .label(if self.generation_options_open {
+                            course2md::tr!("收起选项")
+                        } else {
+                            course2md::tr!("更多选项")
+                        })
+                        .accessibility_label(course2md::tr!("处理选项"))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.generation_options_open = !this.generation_options_open;
+                            cx.notify();
+                        })),
+                ),
             )
     }
 
@@ -2403,41 +2521,19 @@ impl Desktop {
                         cx.notify();
                     }
                 }));
-        let note_mode = SingleChoiceGroup::new("conversion-note-mode", course2md::tr!("笔记形式"))
-            .segmented()
-            .options([
-                ("illustrated", course2md::tr!("图文笔记")),
-                ("text_only", course2md::tr!("纯文字")),
-            ])
-            .icon("illustrated", icons::grid_view())
-            .icon("text_only", icons::subtitles())
-            .selected(if self.task_options.text_only {
-                "text_only"
-            } else {
-                "illustrated"
-            })
-            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
-                this.task_options.text_only = value.as_ref() == "text_only";
-                this.save_current_draft(cx);
-                cx.notify();
-            }));
+        // 「笔记形式（图文笔记 / 纯文字）」已常驻上方创作卡快捷栏，此处只保留文字说明，
+        // 避免展开「更多选项」后连续出现两个重复的分段切换条，同时让「文字来源」与「语音识别」首屏立即可见。
         let mut view = v_flex()
             .w_full()
             .min_w_0()
             .gap(SECTION_GAP)
-            .child(import_option_section(
-                "conversion-note-mode-label",
-                course2md::tr!("笔记形式"),
-                v_flex().w_full().gap_2().child(note_mode).child(aux_text(
-                    if self.task_options.text_only {
-                        course2md::tr!(
-                            "纯文字模式：跳过截图；在线课有字幕不下载视频，无字幕优先仅下音轨"
-                        )
-                    } else {
-                        course2md::tr!("保留视频画面与关键帧截图，同时保留原始逐字稿")
-                    },
-                )),
-            ))
+            .child(aux_text(if self.task_options.text_only {
+                course2md::tr!(
+                    "纯文字模式：跳过截图；在线课有字幕不下载视频，无字幕优先仅下音轨"
+                )
+            } else {
+                course2md::tr!("保留视频画面与关键帧截图，同时保留原始逐字稿")
+            }))
             .child(import_option_section(
                 "conversion-text-mode-label",
                 course2md::tr!("文字来源"),
@@ -3210,7 +3306,7 @@ impl Desktop {
     fn import_speech_options(&self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let cloud = self.task_options.uses_cloud_provider();
         let label = if cloud {
-            course2md::tr!("语音识别服务").to_owned()
+            course2md::tr!("在线接口（需 API Key）").to_owned()
         } else {
             let (_, model, _) = self.import_model_request();
             course2md::tr!("本机 · {}", course2md::config::model_label(&model))
@@ -3224,16 +3320,24 @@ impl Desktop {
         let entity = cx.entity().downgrade();
         let providers: Vec<_> = providers()
             .iter()
-            .filter_map(|(id, label)| {
+            .filter_map(|(id, fallback_label)| {
                 use course2md::config::AsrProvider;
                 let provider = crate::provider_from_id(id);
+                let menu_label = match provider {
+                    None => course2md::tr!("本机自动（推荐 · 无需 API Key）"),
+                    Some(AsrProvider::Cpu) => course2md::tr!("本机 CPU"),
+                    Some(AsrProvider::Gpu) => course2md::tr!("本机 GPU"),
+                    Some(AsrProvider::Npu) => course2md::tr!("本机 Intel NPU"),
+                    Some(AsrProvider::Api) => course2md::tr!("在线接口（需自备 API Key）"),
+                    _ => *fallback_label,
+                };
                 // Automatic, CPU and the cloud service are always offered.
                 (matches!(provider, None | Some(AsrProvider::Cpu | AsrProvider::Api))
                     || provider == current
                     || provider
                         .zip(self.environment.as_ref())
                         .is_some_and(|(provider, environment)| environment.supports(provider)))
-                .then_some((provider, *label))
+                .then_some((provider, menu_label))
             })
             .collect();
         let selector = control("import-speech-location")
@@ -3271,6 +3375,21 @@ impl Desktop {
         if cloud {
             view = view
                 .child(self.task_service_picker(ServicePurpose::Speech, cx))
+                .when(
+                    self.selected_task_service(ServicePurpose::Speech).is_none(),
+                    |view| {
+                        view.child(
+                            outline_pill("import-fallback-local-speech")
+                                .self_start()
+                                .icon(icons::computer())
+                                .label(course2md::tr!("改用本机免费识别（SenseVoice）"))
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.task_options.provider = None;
+                                    this.persist_task_options(cx);
+                                })),
+                        )
+                    },
+                )
                 .child(aux_text(course2md::tr!(
                     "音频会上传到所选语音识别服务，费用与额度以服务商为准"
                 )));
@@ -3816,7 +3935,7 @@ impl Desktop {
                 self.invalidate_source();
                 self.restore_draft(window, cx);
                 self.source_editor_open = true;
-                self.generation_options_open = true;
+                self.generation_options_open = false;
                 true
             }
             Err(error) => {
@@ -3840,9 +3959,16 @@ impl Desktop {
         let input = v_flex()
             .w_full()
             .min_w_0()
+            .p(rems(20. / 14.))
             .gap_4()
+            .rounded(RADIUS_HERO)
+            .bg(color(SURFACE))
+            .border_1()
+            .border_color(color(HAIRLINE))
+            .shadow(shadow_card())
             .child(self.source_kind_tabs(cx))
-            .child(self.box_source_input(window, cx));
+            .child(self.box_source_input(window, cx))
+            .child(self.workbench_quick_bar(cx));
         let mut view = v_flex()
             .gap(SECTION_GAP)
             .w_full()
@@ -3984,65 +4110,131 @@ impl Desktop {
         } else {
             None
         };
-        let view = view.when_some(active, |view, active| view.child(active));
-        let mut form = div()
-            .flex()
-            .w_full()
-            .flex_1()
-            .min_h_0()
-            .min_w_0()
-            .gap(SECTION_GAP)
-            .items_stretch();
-        if wide {
-            form = form.child(
-                v_flex()
-                    .flex_1()
-                    .min_w_0()
-                    .min_h_0()
-                    .gap(SECTION_GAP)
-                    .child(input.flex_shrink_0())
-                    .child(workbench_scroll("workbench-source", view, &source_scroll)),
-            );
-            if let Some(options) = options {
-                form = form.child(
-                    div()
-                        .flex()
-                        .w(rems(360. / 14.))
-                        .flex_shrink_0()
-                        .min_h_0()
-                        .child(workbench_scroll(
-                            "workbench-options",
-                            options,
-                            &options_scroll,
-                        )),
-                );
-            }
+        let idle_stage = !show_options
+            && self.source_preview.is_none()
+            && self.source_candidates.is_empty()
+            && self.preview_cancel.is_none()
+            && self.preview_error.is_none()
+            && self.source_validation.is_none()
+            && active.is_none()
+            && !has_linked_task
+            && !self.subtitle_attention_required();
+        let page = if idle_stage {
+            // 空闲初见态：单一居中静谧创作台（参考 Notion / Claude 温润纸感布局），
+            // 一个视觉焦点、零配置墙干扰、零空白堆砌；一旦输入链接或拖入文件即顺流转为作业流。
+            v_flex()
+                .w_full()
+                .h_full()
+                .min_w_0()
+                .min_h_0()
+                .items_center()
+                .justify_center()
+                .pt(px(16.))
+                .pb(px(56.))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .max_w(rems(720. / 14.))
+                        .min_w_0()
+                        .gap(rems(20. / 14.))
+                        .child(
+                            v_flex()
+                                .w_full()
+                                .items_center()
+                                .gap_2()
+                                .child(
+                                    theme::page_heading(
+                                        "workbench-title",
+                                        course2md::tr!("把网课整理成图文笔记"),
+                                    )
+                                    .justify_center(),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(TEXT_BODY)
+                                        .text_color(color(GRAY))
+                                        .text_center()
+                                        .whitespace_normal()
+                                        .child(course2md::tr!(
+                                            "粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 默认本机整理，无需 API Key"
+                                        )),
+                                ),
+                        )
+                        .child(input)
+                        .child(
+                            div()
+                                .w_full()
+                                .text_size(TEXT_AUX)
+                                .text_color(color(FAINT))
+                                .text_center()
+                                .whitespace_normal()
+                                .child(course2md::tr!(
+                                    "有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」"
+                                )),
+                        ),
+                )
         } else {
-            // Stacked windows keep the source input above the bounded lower
-            // pane, so every option remains reachable without losing context.
-            form = form
-                .flex_col()
-                .child(input.flex_shrink_0())
-                .child(workbench_scroll(
-                    "workbench-stacked",
-                    view.children(options),
-                    &options_scroll,
-                ));
-        }
-        let view = v_flex()
-            .w_full()
-            .h_full()
-            .min_w_0()
-            .min_h_0()
-            .pt(px(24.))
-            .pb_4()
-            .gap(SECTION_GAP)
-            .child(
-                theme::page_heading("workbench-title", course2md::tr!("添加课程")).flex_shrink_0(),
-            )
-            .child(form);
+            let view = view.when_some(active, |view, active| view.child(active));
+            let mut form = div()
+                .flex()
+                .w_full()
+                .flex_1()
+                .min_h_0()
+                .min_w_0()
+                .gap(SECTION_GAP)
+                .items_stretch();
+            if wide {
+                form = form.child(
+                    v_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .min_h_0()
+                        .gap(SECTION_GAP)
+                        .child(input.flex_shrink_0())
+                        .child(workbench_scroll("workbench-source", view, &source_scroll)),
+                );
+                if let Some(options) = options {
+                    form = form.child(
+                        div()
+                            .flex()
+                            .w(rems(360. / 14.))
+                            .flex_shrink_0()
+                            .min_h_0()
+                            .child(workbench_scroll(
+                                "workbench-options",
+                                options,
+                                &options_scroll,
+                            )),
+                    );
+                }
+            } else {
+                // Stacked windows keep the source input above the bounded lower
+                // pane, so every option remains reachable without losing context.
+                form = form
+                    .flex_col()
+                    .child(input.flex_shrink_0())
+                    .child(workbench_scroll(
+                        "workbench-stacked",
+                        view.children(options),
+                        &options_scroll,
+                    ));
+            }
+            v_flex()
+                .w_full()
+                .h_full()
+                .min_w_0()
+                .min_h_0()
+                .pt(px(24.))
+                .pb_4()
+                .gap(SECTION_GAP)
+                .child(
+                    theme::page_heading("workbench-title", course2md::tr!("添加课程"))
+                        .flex_shrink_0(),
+                )
+                .child(form)
+        };
         // The whole workbench accepts a dropped video, not just the local tab.
-        view.on_drop(
+        page.on_drop(
             cx.listener(|this, paths: &gpui::ExternalPaths, window, cx| {
                 this.drop_source_files(paths.paths(), window, cx)
             }),

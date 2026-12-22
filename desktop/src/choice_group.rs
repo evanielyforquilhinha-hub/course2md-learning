@@ -251,6 +251,7 @@ impl RenderOnce for SingleChoiceGroup {
         )
         .clamp(0., count.saturating_sub(1) as f32);
         let icon_size = rems(18. / 14.);
+        let has_icons = !self.icons.is_empty();
         // A content-sized group gives every option the slot of its longest
         // label, so labels stay still while the selected surface moves.
         // Full-width groups divide the parent instead and need no measurement.
@@ -280,7 +281,11 @@ impl RenderOnce for SingleChoiceGroup {
                     f32::from(shaped.width.ceil())
                 })
                 .fold(0_f32, f32::max);
-            let icon_and_gap = f32::from(rems(26. / 14.).to_pixels(window.rem_size()));
+            let icon_and_gap = if has_icons {
+                f32::from(rems(26. / 14.).to_pixels(window.rem_size()))
+            } else {
+                0.
+            };
             let padding = f32::from(
                 rems(if segmented { 8. / 14. } else { 12. / 14. }).to_pixels(window.rem_size()),
             ) * 2.;
@@ -329,26 +334,31 @@ impl RenderOnce for SingleChoiceGroup {
                 coverage,
             );
             let debug_kind = if self.full_width { "full" } else { "content" };
+            // 无图标分段项不再白占 26px 左侧空气槽，彻底解决「跟随系统 / 100%」右偏不居中问题
             let content = gpui_base::h_flex()
                 .max_w_full()
                 .min_w_0()
-                .gap(rems(8. / 14.))
+                .when(has_icons, |row| row.gap(rems(8. / 14.)))
                 .items_center()
-                .child(
-                    div()
-                        .w(icon_size)
-                        .h(icon_size)
-                        .flex_shrink_0()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .when(cfg!(test), |icon| {
-                            icon.debug_selector(move || format!("{debug_kind}-choice-icon-{index}"))
-                        })
-                        .when_some(self.icons.get(&value).cloned(), |slot, icon| {
-                            slot.child(icon.size(icon_size))
-                        }),
-                )
+                .when(has_icons, |row| {
+                    row.child(
+                        div()
+                            .w(icon_size)
+                            .h(icon_size)
+                            .flex_shrink_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(cfg!(test), |icon| {
+                                icon.debug_selector(move || {
+                                    format!("{debug_kind}-choice-icon-{index}")
+                                })
+                            })
+                            .when_some(self.icons.get(&value).cloned(), |slot, icon| {
+                                slot.child(icon.size(icon_size))
+                            }),
+                    )
+                })
                 .child(
                     div()
                         .min_w_0()

@@ -2625,3 +2625,22 @@ Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。	
 音频会发送到所选服务，适合已有语音接口的用户	音频会发送到所选服务，适合已有语音接口的用户	Audio is sent to the chosen provider; for users who already have a speech API	音訊會傳送到所選服務，適合已有語音介面的使用者	選択したサービスへ音声を送信します（音声 API をお持ちの方向け）
 本机运行方式	本机运行方式	Local runtime mode	本機執行方式	ローカル実行方式
 未启用的加速引擎：{}	未启用的加速引擎：{}	Unavailable acceleration engines: {}	未啟用的加速引擎：{}	利用できない高速化エンジン：{}
+选本地视频	选本地视频	Pick local video	選本機影片	ローカル動画を選ぶ
+在线语音未配置	在线语音未配置	Online speech not configured	線上語音未設定	オンライン音声未設定
+切回本机免费识别（SenseVoice）	切回本机免费识别（SenseVoice）	Switch back to free local SenseVoice	切回本機免費辨識（SenseVoice）	無料のローカル SenseVoice に戻す
+语音：在线接口	语音：在线接口	Speech: Online API	語音：線上介面	音声：オンライン API
+无字幕时：本机 · {}	无字幕时：本机 · {}	No captions: Local · {}	無字幕時：本機 · {}	字幕なし時：ローカル · {}
+预下载语音包	预下载语音包	Pre-download voice pack	預下載語音包	音声パックを事前ダウンロード
+收起选项	收起选项	Hide options	收合選項	オプションを閉じる
+更多选项	更多选项	More options	更多選項	詳細オプション
+在线接口（需 API Key）	在线接口（需 API Key）	Online API (API Key required)	線上介面（需 API Key）	オンライン API（要 API キー）
+本机自动（推荐 · 无需 API Key）	本机自动（推荐 · 无需 API Key）	Local automatic (Recommended · No API Key)	本機自動（推薦 · 無需 API Key）	ローカル自動（推奨 · API キー不要）
+本机 CPU	本机 CPU	Local CPU	本機 CPU	ローカル CPU
+本机 GPU	本机 GPU	Local GPU	本機 GPU	ローカル GPU
+本机 Intel NPU	本机 Intel NPU	Local Intel NPU	本機 Intel NPU	ローカル Intel NPU
+在线接口（需自备 API Key）	在线接口（需自备 API Key）	Online API (bring your own API Key)	線上介面（需自備 API Key）	オンライン API（要 API キー）
+改用本机免费识别（SenseVoice）	改用本机免费识别（SenseVoice）	Use free local SenseVoice instead	改用本機免費辨識（SenseVoice）	無料のローカル SenseVoice を使う
+把网课整理成图文笔记	把网课整理成图文笔记	Turn course videos into study notes	把網課整理成圖文筆記	講義動画をノートに整理
+粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 默认本机整理，无需 API Key	粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 默认本机整理，无需 API Key	Paste a Bilibili / YouTube link or drop a local video · Local by default, no API Key needed	貼上 B站 / YouTube 連結，或直接拖入本機影片 · 預設本機整理，無需 API Key	Bilibili / YouTube リンクを貼るか動画をドロップ · ローカル処理・API キー不要
+有字幕直接提取，无字幕默认用本机 SenseVoice 离线转写；点击「更多选项」可开启 AI 校对与学习讲义	有字幕直接提取，无字幕默认用本机 SenseVoice 离线转写；点击「更多选项」可开启 AI 校对与学习讲义	Uses subtitles when available, or local SenseVoice offline; click More options for AI proofreading & study guides	有字幕直接擷取，無字幕預設使用本機 SenseVoice 離線轉寫；點擊「更多選項」可開啟 AI 校對與學習講義	字幕があれば直接抽出、なければローカル SenseVoice でオフライン文字起こし。「詳細オプション」から AI 校正や学習ガイドも利用可能
+有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」	有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」	Auto captions or offline SenseVoice · AI proofreading & study guides in More options	有字幕自動擷取，無字幕本機 SenseVoice 轉寫 · AI 校對與講義見「更多選項」	字幕自動抽出・オフライン SenseVoice 対応 · AI 校正と学習ガイドは「詳細オプション」へ

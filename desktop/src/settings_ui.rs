@@ -1304,7 +1304,7 @@ impl Desktop {
                             .w_full()
                             .min_w_0()
                             .when(editing_service, |view| view.h_full().min_h_0())
-                            .when(!editing_service, |view| view.pb(px(24.)))
+                            .when(!editing_service, |view| view.pt(px(12.)).pb(px(28.)))
                             .child(
                                 v_flex()
                                     .w_full()
@@ -1327,6 +1327,7 @@ impl Desktop {
                     crate::backend::vertical_scrollbar(&self.scrolls[Page::Settings as usize]),
                 )
             });
+        // 标签栏下方增加极细分割线，滚动内容清晰从线下滑过，避免卡片顶部半截穿帮裁切
         let body = v_flex()
             .max_w(px(content_width))
             .mx_auto()
@@ -1335,8 +1336,16 @@ impl Desktop {
             .min_h_0()
             .flex_1()
             .items_stretch()
-            .gap(rems(16. / 14.))
-            .child(navigation)
+            .gap(px(0.))
+            .child(
+                div()
+                    .w_full()
+                    .flex_shrink_0()
+                    .pb(px(14.))
+                    .border_b_1()
+                    .border_color(color(HAIRLINE))
+                    .child(navigation),
+            )
             .child(panel);
         v_flex()
             .w_full()

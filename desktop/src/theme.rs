@@ -202,14 +202,14 @@ fn sync_component_theme(dark: bool, cx: &mut App) {
 
 /* ---------- 几何（px，不随字号缩放） ---------- */
 pub const RADIUS_PILL: Pixels = px(999.);
-/// Distinct desktop roles prevent every input, action and navigation item
-/// from reading as the same capsule.
-pub const RADIUS_CONTROL: Pixels = px(10.);
+/// 统一 克制的圆角家族：所有普通按钮、输入框与导航项共用 8px，卡片 12px，主容器 16px，
+/// 彻底消除五种圆角混拼带来的割裂感。
+pub const RADIUS_CONTROL: Pixels = px(8.);
 pub const RADIUS_NAV: Pixels = px(8.);
-pub const RADIUS_CARD: Pixels = px(14.);
+pub const RADIUS_CARD: Pixels = px(12.);
 /// Nested settings groups use the same restrained surface family as task cards.
-pub const SETTINGS_CARD_RADIUS: Pixels = px(14.);
-pub const RADIUS_HERO: Pixels = px(22.);
+pub const SETTINGS_CARD_RADIUS: Pixels = px(12.);
+pub const RADIUS_HERO: Pixels = px(16.);
 pub const RADIUS_SMALL: Pixels = px(8.);
 /// Ordinary controls share this height, including padding, at every text scale.
 pub const CONTROL_HEIGHT: Rems = rems(40. / 14.);
@@ -251,8 +251,8 @@ pub const TEXT_AUX: Rems = rems(0.857);
 pub const TEXT_BODY: Rems = rems(1.);
 pub const TEXT_TITLE: Rems = rems(1.286);
 pub const TEXT_READER: Rems = rems(1.143);
-/// Main page headline.
-pub const TEXT_DISPLAY: Rems = rems(28. / 14.);
+/// Main page headline — 克制平稳的 24px 标题，不再头重脚轻。
+pub const TEXT_DISPLAY: Rems = rems(24. / 14.);
 /// Settings content reads one step larger than navigation and the workbench.
 pub const TEXT_SETTINGS_BODY: Rems = rems(15. / 14.);
 pub const TEXT_SETTINGS_AUX: Rems = rems(13. / 14.);
@@ -301,7 +301,7 @@ fn shadow_color(alpha: f32) -> gpui::Hsla {
 }
 /// Resting cards rely on surface tone; a faint shadow separates nearby layers.
 pub fn shadow_card() -> Vec<gpui::BoxShadow> {
-    vec![gpui::BoxShadow::new(px(0.), px(2.), shadow_color(0.035)).blur_radius(px(10.))]
+    vec![gpui::BoxShadow::new(px(0.), px(2.), shadow_color(0.03)).blur_radius(px(12.))]
 }
 /// Overlays carry more elevation than content while retaining a soft edge.
 pub fn shadow_popover() -> Vec<gpui::BoxShadow> {

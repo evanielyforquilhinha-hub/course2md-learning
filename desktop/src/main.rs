@@ -690,7 +690,7 @@ impl Desktop {
             result_tab: 0,
             settings_tab: settings_ui::SettingsTab::Appearance,
             source_editor_open: false,
-            generation_options_open: true,
+            generation_options_open: false,
             validation_attempt: 0,
             show_options: false,
             environment: None,
@@ -749,6 +749,15 @@ impl Desktop {
         this.refresh_preference_defaults(cx);
         this.restore_draft(window, cx);
         this.prepare_workbench_input(window, cx);
+        // 若历史草稿误停留在在线语音服务且从未保存过任何语音服务，自动回退为本机免费识别（SenseVoice），
+        // 避免新用户打开就掉进「+ 添加语音服务」死胡同
+        if this.task_options.uses_cloud_provider()
+            && this
+                .selected_task_service(preferences::ServicePurpose::Speech)
+                .is_none()
+        {
+            this.task_options.provider = None;
+        }
         this.restore_storage_state(cx);
         std::thread::spawn(source::prune_cache);
         // Starts reading the scrollbar preference before the first frame needs it.
@@ -1286,6 +1295,16 @@ impl Desktop {
                     this.library_error = None;
                 } else {
                     this.library_error = Some(course2md::tr!("文件夹信息读取失败").into());
+                }
+                // 首次扫描发现课程库为空且停留在空「全部课程」页时，自动直达「添加课程」主舞台，
+                // 无论新老用户，只要还没笔记就不再面对一整屏空白的「还没有笔记」
+                if generation == 1
+                    && this.page == Page::Library
+                    && this.courses.is_empty()
+                    && this.library_issues.is_empty()
+                    && !this.onboarding.active
+                {
+                    this.page = Page::New;
                 }
                 this.advance_conversion_when_ready(cx);
                 cx.notify();
