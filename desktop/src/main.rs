@@ -624,6 +624,7 @@ impl Desktop {
         let settings_ui = settings_ui::State::new(window, cx);
         let onboarding = onboarding::State::new(window, cx);
         let reader_ui = reader_ui::State::new(window, cx);
+        let first_run = !preferences.application().desktop.setup_completed;
         let mut this = Self {
             preferences,
             settings_ui,
@@ -639,7 +640,8 @@ impl Desktop {
             draft_loading: false,
             draft_deadline: None,
             quit_deadline: None,
-            page: Page::Library,
+            // 首次打开直接进入满窗「添加课程」工作台，不再用四周大留白的 4 步弹窗拦住新用户
+            page: if first_run { Page::New } else { Page::Library },
             online: true,
             last_source_input: String::new(),
             completed_source: None,
@@ -756,9 +758,7 @@ impl Desktop {
         this.refresh_environment(cx);
         this.refresh_library(cx);
         this.resume_pending_studies(cx);
-        if !this.preferences.application().desktop.setup_completed {
-            this.start_onboarding(window, cx);
-        }
+        // 引导流程改为仅由「设置 → 应用 → 重新运行引导」手动触发，首次打开直接进入一键添加课程工作台
         this
     }
     fn refresh_environment(&mut self, cx: &mut Context<Self>) {

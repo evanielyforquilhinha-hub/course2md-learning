@@ -226,7 +226,7 @@ const ALL_LOCAL_MODELS: &[LocalModel] = &[
 pub fn local_models(provider: AsrProvider) -> &'static [LocalModel] {
     match provider {
         AsrProvider::Gpu | AsrProvider::Cpu => {
-            &[QWEN3_1_7B, SENSEVOICE, WHISPER_SMALL, WHISPER_BASE]
+            &[SENSEVOICE, QWEN3_1_7B, WHISPER_SMALL, WHISPER_BASE]
         }
         AsrProvider::Coreml => &[QWEN3_1_7B, QWEN3_0_6B, WHISPER],
         AsrProvider::Npu => &[

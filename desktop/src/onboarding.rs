@@ -138,8 +138,8 @@ pub(crate) struct State {
     ai: ServiceSetup,
     notice: Option<(String, bool)>,
     finish_failed: bool,
+    advanced_engine_open: bool,
     model_details_open: bool,
-    model_choices_open: bool,
     model_preparation: Option<ModelPreparation>,
     model_status_request: Option<ModelRequest>,
     model_return_page: Option<Page>,
@@ -154,15 +154,15 @@ impl State {
             session: 0,
             provider: None,
             local_provider: None,
-            model: course2md::config::DEFAULT_ASR_MODEL.into(),
+            model: course2md::config::RECOMMENDED_NEW_LOCAL_MODEL.into(),
             ai_proofread: true,
             ai_summary: false,
             speech: ServiceSetup::new(ServicePurpose::Speech, window, cx),
             ai: ServiceSetup::new(ServicePurpose::Ai, window, cx),
             notice: None,
             finish_failed: false,
+            advanced_engine_open: false,
             model_details_open: false,
-            model_choices_open: false,
             model_preparation: None,
             model_status_request: None,
             model_return_page: None,
@@ -211,8 +211,8 @@ impl ServiceAction {
 /// Width of the guide panel for the window and text scale.
 fn setup_panel_width(window: &Window) -> f32 {
     let scale = f32::from(window.rem_size()) / 14.;
-    (760. * scale.min(1.5))
-        .min(f32::from(window.viewport_size().width) - 48.)
+    (940. * scale.min(1.5))
+        .min(f32::from(window.viewport_size().width) - 32.)
         .max(280.)
 }
 
@@ -281,16 +281,16 @@ fn local_model_choices(provider: AsrProvider, current: &str) -> Vec<ModelChoice>
             label: model.label.into(),
             description: match model.id {
                 course2md::config::SENSEVOICE_MODEL => {
-                    course2md::tr!("默认推荐 · 约 228 MB，CPU 速度快、中英混说准确")
+                    course2md::tr!("默认推荐 · 约 255 MB · CPU 即可高速运行，中英混说准确")
                 }
                 course2md::config::DEFAULT_ASR_MODEL => {
-                    course2md::tr!("约 1.3 GB · 需要 llama-server，重口音表现稳健")
+                    course2md::tr!("约 2.4 GB · 支持 GPU/CPU 加速 · 需安装 llama-server")
                 }
                 "whisper-small" => {
-                    course2md::tr!("约 181 MB · 需要 whisper-cli，多语言兼容好")
+                    course2md::tr!("约 181 MB · 多语种均衡 · 需安装 whisper-cli")
                 }
                 "whisper-base" => {
-                    course2md::tr!("约 57 MB · 需要 whisper-cli，最省空间")
+                    course2md::tr!("约 57 MB · 最省空间 · 需安装 whisper-cli")
                 }
                 "qwen3-0.6b" => course2md::tr!("更快，占内存较少"),
                 _ => "",
@@ -421,8 +421,8 @@ impl Desktop {
         if self.onboarding.ai.original.is_none() {
             self.onboarding.ai_proofread = true;
         }
+        self.onboarding.advanced_engine_open = self.onboarding.provider == Some(AsrProvider::Api);
         self.onboarding.model_details_open = false;
-        self.onboarding.model_choices_open = false;
         self.onboarding.finish_failed = false;
         self.onboarding.model_status_request = None;
         self.onboarding.model_return_page = None;
@@ -1098,7 +1098,7 @@ impl Desktop {
             .min_h_0()
             .items_center()
             .justify_start()
-            .p(px(24.))
+            .p(px(16.))
             .child(panel)
             .into_any_element()
     }
@@ -1106,123 +1106,11 @@ impl Desktop {
     fn setup_engine_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Div {
         let selected = self.onboarding.provider;
         let scale = f32::from(window.rem_size()) / 14.;
-        // The scroll viewport's horizontal gutters take 64px of the panel.
+        // 滚动视口左右留白共占 64px；模型卡片最多 2 列，避免说明文案被挤断行或底部裁切
         let width = setup_panel_width(window) - 64.;
-        let columns = if width >= 630. * scale {
-            3
-        } else if width >= 430. * scale {
-            2
-        } else {
-            1
-        };
+        let columns: u16 = if width >= 520. * scale { 2 } else { 1 };
         let recommended = self.recommended_local_provider();
         let local = selected != Some(AsrProvider::Api);
-        let routes = div()
-            .grid()
-            .grid_cols(if width >= 430. * scale { 2 } else { 1 })
-            .gap_3()
-            .w_full()
-            .min_w_0()
-            .child(
-                self.setup_reveal(
-                    "setup-local-route-reveal",
-                    described_choice(
-                        "setup-local-route",
-                        course2md::tr!("本机识别"),
-                        course2md::tr!("推荐 · 音频不离开本机"),
-                        icons::computer(),
-                        local,
-                        window,
-                        cx,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.select_setup_route(true, cx);
-                    })),
-                ),
-            )
-            .child(
-                self.setup_reveal(
-                    "setup-cloud-route-reveal",
-                    described_choice(
-                        "setup-cloud-route",
-                        course2md::tr!("在线语音服务"),
-                        course2md::tr!("音频会发送到所选服务"),
-                        icons::cloud(),
-                        !local,
-                        window,
-                        cx,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.select_setup_route(false, cx);
-                    })),
-                ),
-            );
-        let mut body = v_flex().w_full().min_w_0().gap_4().child(routes);
-        if !local {
-            return body.child(self.setup_service_content(ServicePurpose::Speech, cx));
-        }
-        let engines = LOCAL_ENGINES
-            .into_iter()
-            .filter(|engine| engine_offered(*engine, selected));
-        let mut choices = div().grid().grid_cols(columns).gap_3().w_full().min_w_0();
-        for (index, engine) in engines.enumerate() {
-            let provider = Some(engine);
-            // A ready engine needs no badge; only checking or unavailable is status.
-            let status = match &self.environment {
-                None => Some(course2md::tr!("正在检测")),
-                Some(_) => self.engine_issue(engine).map(|issue| issue.short()),
-            };
-            choices = choices.child(
-                self.setup_reveal(
-                    ("setup-engine-choice-reveal", index),
-                    described_choice(
-                        ("setup-engine-choice", index),
-                        crate::provider_label(provider),
-                        "",
-                        engine_icon(provider),
-                        selected == provider,
-                        window,
-                        cx,
-                    )
-                    .when_some(status, |choice, status| {
-                        choice.child(
-                            h_flex()
-                                .pl(rems(28. / 14.))
-                                .child(badge(BadgeKind::Neutral).child(status)),
-                        )
-                    })
-                    .disabled(self.environment.is_some() && status.is_some())
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_setup_provider(provider, cx);
-                    })),
-                ),
-            );
-        }
-        body = body.child(
-            v_flex()
-                .w_full()
-                .min_w_0()
-                .gap_3()
-                .child(
-                    described_choice(
-                        "setup-engine-auto",
-                        course2md::tr!("自动选择引擎"),
-                        course2md::tr!("目前使用 {}", crate::provider_label(Some(recommended))),
-                        engine_icon(None),
-                        selected.is_none(),
-                        window,
-                        cx,
-                    )
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.select_setup_provider(None, cx);
-                    })),
-                )
-                .child(field_label(
-                    "setup-fixed-engine-label",
-                    course2md::tr!("指定运行方式"),
-                ))
-                .child(choices),
-        );
         let provider = selected.unwrap_or(recommended);
         let models = local_model_choices(provider, &self.onboarding.model);
         let current_model = models
@@ -1260,95 +1148,281 @@ impl Desktop {
                 None => course2md::tr!("检查未完成").into(),
             }
         };
-        let mut model_grid = div()
+
+        // 默认只呈现最简单的一键推荐方案，不再向新用户堆砌不可选硬件卡片与 API Key 表单
+        let summary_desc = if local {
+            course2md::tr!(
+                "无需 API Key · 音频不离开本机 · 当前：{}（{}）",
+                current_model,
+                crate::provider_label(Some(provider))
+            )
+        } else {
+            course2md::tr!("当前使用在线语音服务，音频会发送到所选服务").to_owned()
+        };
+        let simple_card = self.setup_reveal(
+            "setup-local-default-reveal",
+            described_choice(
+                "setup-local-default",
+                course2md::tr!("本机自动识别（默认推荐）"),
+                summary_desc,
+                icons::computer(),
+                local,
+                window,
+                cx,
+            )
+            .child(
+                h_flex()
+                    .pl(rems(28. / 14.))
+                    .gap_2()
+                    .items_center()
+                    .flex_wrap()
+                    .child(
+                        badge(if model_ready {
+                            BadgeKind::Success
+                        } else {
+                            BadgeKind::Neutral
+                        })
+                        .child(model_status),
+                    ),
+            )
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.select_setup_route(true, cx);
+                this.select_setup_provider(None, cx);
+            })),
+        );
+
+        let advanced_toggle = h_flex().w_full().justify_between().items_center().child(
+            quiet("setup-toggle-advanced-engine")
+                .ml(-crate::theme::QUIET_INSET)
+                .icon(if self.onboarding.advanced_engine_open {
+                    icons::chevron_up()
+                } else {
+                    icons::tune()
+                })
+                .label(if self.onboarding.advanced_engine_open {
+                    course2md::tr!("收起高级识别选项")
+                } else {
+                    course2md::tr!("高级：切换硬件引擎、其他模型或在线语音服务")
+                })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.onboarding.advanced_engine_open = !this.onboarding.advanced_engine_open;
+                    cx.notify();
+                })),
+        );
+
+        let routes = div()
             .grid()
-            .grid_cols(columns.min(models.len() as u16))
+            .grid_cols(if width >= 430. * scale { 2 } else { 1 })
             .gap_3()
             .w_full()
-            .min_w_0();
-        for (
-            index,
-            ModelChoice {
-                id,
-                label,
-                description,
-            },
-        ) in models.into_iter().enumerate()
-        {
-            model_grid = model_grid.child(
+            .min_w_0()
+            .child(
                 self.setup_reveal(
-                    ("setup-model-choice-reveal", index),
+                    "setup-local-route-reveal",
                     described_choice(
-                        ("setup-model-choice", index),
-                        label,
-                        description,
-                        icons::mic(),
-                        self.onboarding.model == id,
+                        "setup-local-route",
+                        course2md::tr!("本机识别"),
+                        course2md::tr!("推荐 · 音频不离开本机，无需 API Key"),
+                        icons::computer(),
+                        local,
                         window,
                         cx,
                     )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.select_setup_model(&id, cx);
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.select_setup_route(true, cx);
+                    })),
+                ),
+            )
+            .child(
+                self.setup_reveal(
+                    "setup-cloud-route-reveal",
+                    described_choice(
+                        "setup-cloud-route",
+                        course2md::tr!("在线语音服务（需自备 API Key）"),
+                        course2md::tr!("音频会发送到所选服务，适合已有语音接口的用户"),
+                        icons::cloud(),
+                        !local,
+                        window,
+                        cx,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.select_setup_route(false, cx);
                     })),
                 ),
             );
-        }
-        body = body.child(
-            v_flex()
-                .w_full()
-                .min_w_0()
+
+        let mut advanced_body = v_flex()
+            .w_full()
+            .min_w_0()
+            .gap_4()
+            .pt_2()
+            .child(routes);
+
+        if !local {
+            advanced_body =
+                advanced_body.child(self.setup_service_content(ServicePurpose::Speech, cx));
+        } else {
+            // 仅展示当前机器可用（或用户已保存）的硬件引擎，避免展示大片点不了的灰色卡片
+            let mut available_engines = Vec::new();
+            let mut unavailable_notes = Vec::new();
+            for engine in LOCAL_ENGINES
+                .into_iter()
+                .filter(|engine| engine_offered(*engine, selected))
+            {
+                let issue = self
+                    .environment
+                    .as_ref()
+                    .and_then(|_| self.engine_issue(engine));
+                if issue.is_none() || selected == Some(engine) {
+                    available_engines.push((engine, issue));
+                } else if let Some(issue) = issue {
+                    unavailable_notes.push(format!(
+                        "{}（{}）",
+                        crate::provider_label(Some(engine)),
+                        issue.short()
+                    ));
+                }
+            }
+
+            let mut engine_choices = div()
+                .grid()
+                .grid_cols(columns.min(available_engines.len().max(1) as u16))
                 .gap_3()
+                .w_full()
+                .min_w_0();
+            for (index, (engine, issue)) in available_engines.into_iter().enumerate() {
+                let provider_opt = Some(engine);
+                let status = if self.environment.is_none() {
+                    Some(course2md::tr!("正在检测"))
+                } else {
+                    issue.map(|i| i.short())
+                };
+                engine_choices = engine_choices.child(
+                    self.setup_reveal(
+                        ("setup-engine-choice-reveal", index),
+                        described_choice(
+                            ("setup-engine-choice", index),
+                            crate::provider_label(provider_opt),
+                            "",
+                            engine_icon(provider_opt),
+                            selected == provider_opt,
+                            window,
+                            cx,
+                        )
+                        .when_some(status, |choice, status| {
+                            choice.child(
+                                h_flex()
+                                    .pl(rems(28. / 14.))
+                                    .child(badge(BadgeKind::Neutral).child(status)),
+                            )
+                        })
+                        .disabled(self.environment.is_some() && issue.is_some())
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.select_setup_provider(provider_opt, cx);
+                        })),
+                    ),
+                );
+            }
+
+            let mut model_grid = div()
+                .grid()
+                .grid_cols(columns.min(models.len().max(1) as u16))
+                .gap_3()
+                .w_full()
+                .min_w_0();
+            for (
+                index,
+                ModelChoice {
+                    id,
+                    label,
+                    description,
+                },
+            ) in models.into_iter().enumerate()
+            {
+                model_grid = model_grid.child(
+                    self.setup_reveal(
+                        ("setup-model-choice-reveal", index),
+                        described_choice(
+                            ("setup-model-choice", index),
+                            label,
+                            description,
+                            icons::mic(),
+                            self.onboarding.model == id,
+                            window,
+                            cx,
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.select_setup_model(&id, cx);
+                        })),
+                    ),
+                );
+            }
+
+            advanced_body = advanced_body
                 .child(
-                    h_flex()
+                    v_flex()
                         .w_full()
                         .min_w_0()
                         .gap_3()
-                        .items_center()
-                        .flex_wrap()
-                        .child(semantic_label(
-                            "setup-model-label",
+                        .child(field_label(
+                            "setup-model-section-label",
                             course2md::tr!("识别模型"),
-                            icons::mic(),
                         ))
-                        .child(settings_value("setup-current-model", current_model).w_auto())
-                        // Readiness reads as the model's status, next to its name.
-                        .child(
-                            h_flex().flex_1().min_w_0().child(
-                                badge(if model_ready {
-                                    BadgeKind::Success
-                                } else {
-                                    BadgeKind::Neutral
-                                })
-                                .child(model_status),
-                            ),
-                        )
-                        .child(
-                            quiet("setup-change-model")
-                                .mr(-crate::theme::QUIET_INSET)
-                                .icon(if self.onboarding.model_choices_open {
-                                    icons::chevron_up()
-                                } else {
-                                    icons::tune()
-                                })
-                                .label(if self.onboarding.model_choices_open {
-                                    course2md::tr!("收起模型")
-                                } else {
-                                    course2md::tr!("更换模型")
-                                })
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.onboarding.model_choices_open =
-                                        !this.onboarding.model_choices_open;
-                                    cx.notify();
-                                })),
-                        ),
+                        .child(model_grid),
                 )
-                .child(motion::disclosure(
-                    "setup-model-choices",
-                    self.onboarding.model_choices_open,
-                    model_grid,
-                )),
-        );
-        body
+                .child(
+                    v_flex()
+                        .w_full()
+                        .min_w_0()
+                        .gap_3()
+                        .child(field_label(
+                            "setup-fixed-engine-label",
+                            course2md::tr!("本机运行方式"),
+                        ))
+                        .child(
+                            described_choice(
+                                "setup-engine-auto",
+                                course2md::tr!("自动选择引擎"),
+                                course2md::tr!(
+                                    "目前使用 {}",
+                                    crate::provider_label(Some(recommended))
+                                ),
+                                engine_icon(None),
+                                selected.is_none(),
+                                window,
+                                cx,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.select_setup_provider(None, cx);
+                            })),
+                        )
+                        .child(engine_choices)
+                        .when(!unavailable_notes.is_empty(), |view| {
+                            view.child(
+                                supporting_info(
+                                    "setup-unavailable-engines-note",
+                                    course2md::tr!(
+                                        "未启用的加速引擎：{}",
+                                        unavailable_notes.join(" · ")
+                                    ),
+                                )
+                                .text_size(TEXT_AUX),
+                            )
+                        }),
+                );
+        }
+
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .gap_4()
+            .child(simple_card)
+            .child(advanced_toggle)
+            .child(motion::disclosure(
+                "setup-advanced-engine",
+                self.onboarding.advanced_engine_open,
+                advanced_body,
+            ))
     }
 
     fn setup_reveal(&self, id: impl Into<ElementId>, child: impl IntoElement) -> AnyElement {

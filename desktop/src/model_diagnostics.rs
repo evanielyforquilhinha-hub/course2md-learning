@@ -309,6 +309,20 @@ pub(crate) fn device_issue_for_model(
         _ => None,
     }
 }
+/// 仅当环境探测已明确确认存在 `llama-server` 时，才复用已有 Qwen3 1.7B 缓存；
+/// 在环境尚未探测完成（`None`）或缺少 `llama-server`（`Some(false)`）时，一律默认推荐轻量的 SenseVoice。
+pub(crate) fn choose_recommended_local_model(
+    detected_model: &'static str,
+    reused_qwen: bool,
+    llama_ready: Option<bool>,
+) -> &'static str {
+    if reused_qwen && llama_ready == Some(true) {
+        detected_model
+    } else {
+        course2md::config::RECOMMENDED_NEW_LOCAL_MODEL
+    }
+}
+
 impl Desktop {
     pub(crate) fn linked_model_dirs(&self) -> Vec<PathBuf> {
         self.preferences
@@ -323,11 +337,11 @@ impl Desktop {
         let root = model_dir_from(defaults.model_dir.as_deref());
         let (model, reused_qwen) =
             course2md::models::recommend_local_model(&root, &defaults.linked_model_dirs);
-        if reused_qwen && self.environment.as_ref().is_none_or(|env| env.llama) {
-            model
-        } else {
-            course2md::config::RECOMMENDED_NEW_LOCAL_MODEL
-        }
+        choose_recommended_local_model(
+            model,
+            reused_qwen,
+            self.environment.as_ref().map(|env| env.llama),
+        )
     }
 
     pub(crate) fn setup_model_snapshot(
@@ -1604,5 +1618,35 @@ impl Desktop {
             ),
             None => (true, course2md::tr!("尚未检查识别模型").into()),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::choose_recommended_local_model;
+    use course2md::config::{DEFAULT_ASR_MODEL, RECOMMENDED_NEW_LOCAL_MODEL};
+
+    #[test]
+    fn recommended_model_defaults_to_sensevoice_until_llama_is_confirmed() {
+        // 环境尚未探测完成时，即使磁盘存在旧 Qwen3 缓存，也不能误选 Qwen3
+        assert_eq!(
+            choose_recommended_local_model(DEFAULT_ASR_MODEL, true, None),
+            RECOMMENDED_NEW_LOCAL_MODEL
+        );
+        // 明确未安装 llama-server 时，强制回退 SenseVoice
+        assert_eq!(
+            choose_recommended_local_model(DEFAULT_ASR_MODEL, true, Some(false)),
+            RECOMMENDED_NEW_LOCAL_MODEL
+        );
+        // 仅在既有 Qwen3 缓存且 llama-server 确认可用时，才复用 Qwen3
+        assert_eq!(
+            choose_recommended_local_model(DEFAULT_ASR_MODEL, true, Some(true)),
+            DEFAULT_ASR_MODEL
+        );
+        // 全新机器即使有 llama-server，没有旧缓存也默认推荐轻量 SenseVoice
+        assert_eq!(
+            choose_recommended_local_model(RECOMMENDED_NEW_LOCAL_MODEL, false, Some(true)),
+            RECOMMENDED_NEW_LOCAL_MODEL
+        );
     }
 }

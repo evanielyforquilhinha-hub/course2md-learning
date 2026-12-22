@@ -6,17 +6,25 @@ Course2MD Learning · Video to Notes & AI Study Guides
 
 <a id="download"></a>
 
-## 下载字幕版
+## 直接下载（选一个即可）
+
+> **注意**：请直接点下方成品链接或去右侧 [Releases](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases) 下载，**不要点右上角「Code → Download ZIP」**（那是开发源码，里面没有 `.exe`）。
+
+### 1. 完整桌面预览版（推荐：B站 / YouTube / 本地无字幕语音识别 / AI 讲义）
+
+**[Windows x64 下载桌面版 ZIP（v2.0.0-rc.14）](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/v2.0.0-rc.14/course2md-desktop-windows-AMD64.zip)**　 · 　[查看全部版本与 SHA256SUMS](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/tag/v2.0.0-rc.14)
+
+解压后双击 `course2md-desktop.exe` 即可直接进入「添加课程」界面，**无需登录、无需 API Key、不会自动下载大模型**。无字幕视频默认推荐本机轻量 **SenseVoice**（约 255 MB，CPU 即可流畅运行），仅在你确认后按需下载。程序未签名，如遇 Windows SmartScreen 拦截点「更多信息 → 仍要运行」；需系统已安装 FFmpeg。
+
+### 2. 离线字幕版（极简 20 KB，适合已有 SRT / VTT 字幕）
 
 **[Windows x64 下载 EXE · 约 20 KB](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/captions-1.0.0/Course2MD-Captions.exe)**　 · 　[直接下载 HTML](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/captions-1.0.0/Course2MD-Captions.html)　 · 　[让 AI 帮我下载](#agent-setup)
 
 双击打开 → 选 SRT 或 VTT 字幕 → 可选同一节课的视频 → 生成并保存笔记。
 
-两种文件功能相同，选一个就够了。EXE 未签名，在默认浏览器打开本地页面。遇到系统拦截请选 HTML。无需安装、登录或下载模型。手上没文件？打开后点 **看一份示例**。
+两种文件功能相同，选一个就够了。EXE 未签名，在默认浏览器打开本地页面。遇到系统拦截请选 HTML。无需安装、登录或下载模型。手上没文件？打开后点 **看一份示例**。[查看版本区别和操作步骤](docs/INSTALL.md)
 
-**只有视频、没有字幕？** 当前字幕版（`captions-1.0.0`）需要已有字幕。如果你需要无字幕本地语音识别（默认推荐轻量 **SenseVoice**，按需确认后下载，可选 Whisper / Qwen3）、Bilibili / YouTube 链接导入、图文/纯文字切换和 AI 学习讲义，可在 [Releases](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases) 下载完整桌面预览版（`v2.0.0-rc.13`，未签名，需系统安装 FFmpeg）。[查看版本区别和操作步骤](docs/INSTALL.md)
-
-已点绿色 Code 下载源码 ZIP？解压后双击 `00_立即体验.html` 就能试用字幕版。
+已不小心点了 Code → Download ZIP？解压后双击根目录的 `00_立即体验.html` 就能直接试用字幕版。
 
 <a id="agent-setup"></a>
 

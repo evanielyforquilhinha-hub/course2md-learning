@@ -2611,3 +2611,17 @@ Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。	
 本地模型 {} 尚未下载。请先在右侧「处理选项」或设置中确认下载模型，或关联已有模型文件夹。	本地模型 {} 尚未下载。请先在右侧「处理选项」或设置中确认下载模型，或关联已有模型文件夹。	Local model {} is not downloaded yet. Confirm download or link an existing model folder in Processing Options or Settings first.	本機模型 {} 尚未下載。請先在右側「處理選項」或設定中確認下載模型，或關聯已有模型資料夾。	ローカルモデル {} は未ダウンロードです。右側の「処理オプション」または設定でダウンロードを確認するか、既存のモデルフォルダを関連付けてください。
 本地模型 {} 文件不完整。请先在右侧「处理选项」或设置中继续下载并校验，或关联已有模型文件夹。	本地模型 {} 文件不完整。请先在右侧「处理选项」或设置中继续下载并校验，或关联已有模型文件夹。	Local model {} is incomplete. Resume download & verification or link an existing model folder in Processing Options or Settings first.	本機模型 {} 檔案不完整。請先在右側「處理選項」或設定中繼續下載並驗證，或關聯已有模型資料夾。	ローカルモデル {} のファイルが不完全です。右側の「処理オプション」または設定でダウンロード再開・検証を行うか、既存フォルダを関連付けてください。
 所选识别方式不支持模型 {}，请更换模型。	所选识别方式不支持模型 {}，请更换模型。	The selected speech backend does not support model {}; please choose another model.	所選辨識方式不支援模型 {}，請更換模型。	選択した音声認識方式はモデル {} に対応していません。別のモデルを選んでください。
+默认推荐 · 约 255 MB · CPU 即可高速运行，中英混说准确	默认推荐 · 约 255 MB · CPU 即可高速运行，中英混说准确	Recommended · ~255 MB · Fast on CPU, accurate for Chinese & English	預設推薦 · 約 255 MB · CPU 即可高速執行，中英混說準確	推奨 · 約 255 MB · CPU で高速動作、中英混在も高精度
+约 2.4 GB · 支持 GPU/CPU 加速 · 需安装 llama-server	约 2.4 GB · 支持 GPU/CPU 加速 · 需安装 llama-server	~2.4 GB · Supports GPU/CPU acceleration · Requires llama-server	約 2.4 GB · 支援 GPU/CPU 加速 · 需安裝 llama-server	約 2.4 GB · GPU/CPU 高速化対応 · llama-server が必要
+约 181 MB · 多语种均衡 · 需安装 whisper-cli	约 181 MB · 多语种均衡 · 需安装 whisper-cli	~181 MB · Balanced multilingual · Requires whisper-cli	約 181 MB · 多語種均衡 · 需安裝 whisper-cli	約 181 MB · 多言語バランス型 · whisper-cli が必要
+约 57 MB · 最省空间 · 需安装 whisper-cli	约 57 MB · 最省空间 · 需安装 whisper-cli	~57 MB · Smallest footprint · Requires whisper-cli	約 57 MB · 最省空間 · 需安裝 whisper-cli	約 57 MB · 最小サイズ · whisper-cli が必要
+无需 API Key · 音频不离开本机 · 当前：{}（{}）	无需 API Key · 音频不离开本机 · 当前：{}（{}）	No API Key needed · Audio stays on this device · Current: {} ({})	無需 API Key · 音訊不離開本機 · 目前：{}（{}）	API キー不要 · 音声は端末内で処理 · 現在：{}（{}）
+当前使用在线语音服务，音频会发送到所选服务	当前使用在线语音服务，音频会发送到所选服务	Using an online speech service; audio will be sent to the selected provider	目前使用線上語音服務，音訊會傳送到所選服務	オンライン音声サービスを使用中（音声は選択したサービスへ送信されます）
+本机自动识别（默认推荐）	本机自动识别（默认推荐）	Local automatic recognition (Recommended)	本機自動辨識（預設推薦）	ローカル自動認識（推奨）
+收起高级识别选项	收起高级识别选项	Hide advanced recognition options	收合進階辨識選項	高度な音声認識オプションを閉じる
+高级：切换硬件引擎、其他模型或在线语音服务	高级：切换硬件引擎、其他模型或在线语音服务	Advanced: switch hardware engine, model, or online speech service	進階：切換硬體引擎、其他模型或線上語音服務	詳細：ハードウェア・別モデル・オンライン音声サービスに切替
+推荐 · 音频不离开本机，无需 API Key	推荐 · 音频不离开本机，无需 API Key	Recommended · Audio stays on this device, no API Key needed	推薦 · 音訊不離開本機，無需 API Key	推奨 · 音声は端末内処理、API キー不要
+在线语音服务（需自备 API Key）	在线语音服务（需自备 API Key）	Online speech service (bring your own API Key)	線上語音服務（需自備 API Key）	オンライン音声サービス（要 API キー）
+音频会发送到所选服务，适合已有语音接口的用户	音频会发送到所选服务，适合已有语音接口的用户	Audio is sent to the chosen provider; for users who already have a speech API	音訊會傳送到所選服務，適合已有語音介面的使用者	選択したサービスへ音声を送信します（音声 API をお持ちの方向け）
+本机运行方式	本机运行方式	Local runtime mode	本機執行方式	ローカル実行方式
+未启用的加速引擎：{}	未启用的加速引擎：{}	Unavailable acceleration engines: {}	未啟用的加速引擎：{}	利用できない高速化エンジン：{}
