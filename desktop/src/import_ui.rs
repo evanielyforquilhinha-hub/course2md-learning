@@ -1227,10 +1227,63 @@ impl Desktop {
             })
     }
 
-    /// 创作卡片底部极简快捷栏：高频切换（图文/纯文字）与本机语音状态单行齐平，
-    /// 进阶配置（AI 校对/摘要/讲义/导出）收纳在右侧「更多选项」抽屉，平时零打扰。
+    /// 把原始模型仓库 URL 转为易读的来源名称，避免长网址在主界面里被硬生生折断成三行。
+    fn friendly_model_source(raw: &str) -> &'static str {
+        if raw.contains("huggingface.co") {
+            course2md::tr!("Hugging Face 官方仓库")
+        } else if raw.contains("github.com") {
+            course2md::tr!("GitHub 官方发布源")
+        } else {
+            course2md::tr!("官方模型源")
+        }
+    }
+
+    /// 本地语音模型在下拉菜单中的直白展示名（突出「推荐」与核心差异，一眼看懂该选谁）。
+    fn workbench_model_menu_label(id: &str, fallback_label: &str) -> String {
+        match id {
+            course2md::config::SENSEVOICE_MODEL => {
+                course2md::tr!("SenseVoice（推荐 · 约 255 MB · 本机免 Key）").to_owned()
+            }
+            "whisper-small" => course2md::tr!("Whisper Small（约 181 MB · 多语种均衡）").to_owned(),
+            "whisper-base" => course2md::tr!("Whisper Base（约 57 MB · 最省空间）").to_owned(),
+            course2md::config::DEFAULT_ASR_MODEL => {
+                course2md::tr!("Qwen3 1.7B（约 2.4 GB · 支持 GPU/CPU）").to_owned()
+            }
+            _ => fallback_label.to_owned(),
+        }
+    }
+
+    /// 创作卡片底部「基础配置」3 行齐平栅格（笔记形式 / 语音识别与多模型选择 / AI 增强）：
+    /// 所有高频基础选项直接可见、一眼可选；仅真正低频的进阶配置收敛进「高级选项」抽屉。
     fn workbench_quick_bar(&self, cx: &mut Context<Self>) -> Div {
-        // 使用内容宽度自适应（不强行撑满整行），避免把语音状态挤换行
+        let setting_row = |label: &'static str, right: AnyElement| {
+            h_flex()
+                .w_full()
+                .min_w_0()
+                .items_center()
+                .flex_wrap()
+                .gap_3()
+                .child(
+                    div()
+                        .w(rems(72. / 14.))
+                        .flex_shrink_0()
+                        .text_size(TEXT_AUX)
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(color(GRAY))
+                        .child(label),
+                )
+                .child(
+                    h_flex()
+                        .flex_1()
+                        .min_w_0()
+                        .items_center()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(right),
+                )
+        };
+
+        // 第 1 行：笔记形式（图文笔记 推荐 / 纯文字）
         let note_mode =
             SingleChoiceGroup::new("workbench-quick-note-mode", course2md::tr!("笔记形式"))
                 .options([
@@ -1249,98 +1302,346 @@ impl Desktop {
                     this.save_current_draft(cx);
                     cx.notify();
                 }));
+        let note_row = h_flex()
+            .w_full()
+            .min_w_0()
+            .items_center()
+            .flex_wrap()
+            .gap_3()
+            .child(note_mode)
+            .child(aux_text(if self.task_options.text_only {
+                course2md::tr!("跳过截图，更快更省空间")
+            } else {
+                course2md::tr!("推荐 · 保留 PPT 关键帧截图与逐字稿")
+            }))
+            .into_any_element();
 
+        // 第 2 行：语音识别（全部本机模型含推荐标识 + 在线接口，直接可选，同高 40px 对齐）
         let cloud = self.task_options.uses_cloud_provider();
-        let cloud_missing = cloud && self.selected_task_service(ServicePurpose::Speech).is_none();
-
-        let speech_chip: AnyElement = if cloud_missing {
-            h_flex()
-                .gap_2()
-                .items_center()
-                .flex_wrap()
-                .child(badge(BadgeKind::Warning).child(course2md::tr!("在线语音未配置")))
-                .child(
-                    outline_pill("workbench-switch-local-speech")
-                        .icon(icons::computer())
-                        .label(course2md::tr!("切回本机免费识别（SenseVoice）"))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            this.task_options.provider = None;
-                            this.persist_task_options(cx);
-                        })),
-                )
-                .into_any_element()
-        } else if cloud {
-            badge(BadgeKind::Neutral)
-                .child(course2md::tr!("语音：在线接口"))
-                .into_any_element()
+        let (local_provider, current_model, model_root) = self.import_model_request();
+        let model_display = if cloud {
+            course2md::tr!("在线语音接口（需 API Key）").to_owned()
+        } else if current_model == course2md::config::SENSEVOICE_MODEL {
+            course2md::tr!("SenseVoice（推荐）").to_owned()
         } else {
-            let (provider, model, root) = self.import_model_request();
-            let snapshot = self.setup_model_snapshot(provider, Some(&model), &root);
-            let missing_downloadable = snapshot.device_issue.is_none()
-                && !snapshot.checking
+            course2md::config::model_label(&current_model).to_owned()
+        };
+        let models_list: Vec<(String, String)> = course2md::config::local_models(local_provider)
+            .iter()
+            .map(|m| {
+                (
+                    m.id.to_owned(),
+                    Self::workbench_model_menu_label(m.id, m.label),
+                )
+            })
+            .collect();
+        let entity = cx.entity().downgrade();
+        let active_model_id = current_model.clone();
+        let model_picker = control("workbench-speech-model-picker")
+            .outline()
+            .min_w(rems(208. / 14.))
+            .px_3()
+            .gap_2()
+            .font_weight(FontWeight::MEDIUM)
+            .accessibility_label(course2md::tr!("语音识别模型"))
+            .child(icons::mic().size_4().text_color(color(GRAY)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .text_left()
+                    .whitespace_nowrap()
+                    .child(model_display),
+            )
+            .child(icons::chevron_down().size_4().text_color(color(GRAY)))
+            .dropdown_menu(move |menu, _, _| {
+                let mut menu = models_list.iter().fold(menu, |menu, (id, label)| {
+                    let entity = entity.clone();
+                    let id = id.clone();
+                    let checked = !cloud && active_model_id == id;
+                    menu.item(PopupMenuItem::new(label.clone()).checked(checked).on_click(
+                        move |_, window, cx| {
+                            let _ = entity.update(cx, |this, cx| {
+                                if this.task_options.uses_cloud_provider() {
+                                    this.task_options.provider = None;
+                                }
+                                this.select_local_model(&id, window, cx);
+                                this.persist_task_options(cx);
+                            });
+                        },
+                    ))
+                });
+                let entity_cloud = entity.clone();
+                menu = menu.separator().item(
+                    PopupMenuItem::new(course2md::tr!("在线语音接口（需自备 API Key）"))
+                        .checked(cloud)
+                        .on_click(move |_, _, cx| {
+                            let _ = entity_cloud.update(cx, |this, cx| {
+                                this.task_options.provider =
+                                    Some(course2md::config::AsrProvider::Api);
+                                this.persist_task_options(cx);
+                            });
+                        }),
+                );
+                menu
+            });
+
+        let mut speech_row_box = h_flex()
+            .w_full()
+            .min_w_0()
+            .items_center()
+            .flex_wrap()
+            .gap_2()
+            .child(model_picker);
+
+        if cloud {
+            if self.selected_task_service(ServicePurpose::Speech).is_none() {
+                speech_row_box = speech_row_box
+                    .child(
+                        outline_pill("workbench-add-speech-service")
+                            .icon(icons::settings())
+                            .label(course2md::tr!("配置接口"))
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.open_task_service_editor(ServicePurpose::Speech, window, cx);
+                            })),
+                    )
+                    .child(
+                        quiet("workbench-switch-local-speech")
+                            .icon(icons::computer())
+                            .label(course2md::tr!("切回 SenseVoice（推荐）"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.task_options.provider = None;
+                                this.persist_task_options(cx);
+                            })),
+                    );
+            } else {
+                speech_row_box =
+                    speech_row_box.child(badge(BadgeKind::Success).child(course2md::tr!("已配置")));
+            }
+        } else {
+            let snapshot =
+                self.setup_model_snapshot(local_provider, Some(&current_model), &model_root);
+            let ready = snapshot.device_issue.is_none()
                 && !snapshot.preparing
+                && snapshot.result.as_ref().is_some_and(|result| {
+                    result.as_ref().is_ok_and(|status| {
+                        matches!(
+                            status.state,
+                            course2md::models::status::CacheState::Cached
+                                | course2md::models::status::CacheState::Loaded
+                        )
+                    })
+                });
+            if ready {
+                speech_row_box =
+                    speech_row_box.child(badge(BadgeKind::Success).child(course2md::tr!("已就绪")));
+            } else if let Some(issue) = snapshot.device_issue {
+                speech_row_box = speech_row_box
+                    .child(badge(BadgeKind::Warning).child(issue))
+                    .when(current_model != course2md::config::SENSEVOICE_MODEL, |row| {
+                        row.child(
+                            quiet("workbench-fallback-sensevoice")
+                                .label(course2md::tr!("改用 SenseVoice（推荐）"))
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.select_local_model(
+                                        course2md::config::SENSEVOICE_MODEL,
+                                        window,
+                                        cx,
+                                    );
+                                    this.persist_task_options(cx);
+                                })),
+                        )
+                    });
+            } else if snapshot.preparing {
+                speech_row_box = speech_row_box
+                    .child(badge(BadgeKind::Neutral).child(course2md::tr!("正在下载…")));
+            } else if !snapshot.checking
                 && snapshot.result.as_ref().is_some_and(|result| {
                     result.as_ref().is_ok_and(|status| {
                         status.state == course2md::models::status::CacheState::Missing
                             && status.can_prepare
                             && status.last_error.is_none()
                     })
-                });
-            let mut row = h_flex().gap_2().items_center().flex_wrap().child(
-                badge(BadgeKind::Neutral).child(course2md::tr!(
-                    "无字幕时：本机 · {}",
-                    course2md::config::model_label(&model)
-                )),
-            );
-            if missing_downloadable {
-                let prepare_model = model.clone();
-                let prepare_root = root.clone();
-                row = row.child(
-                    quiet("workbench-quick-download-model")
-                        .icon(icons::download())
-                        .label(course2md::tr!("预下载语音包"))
-                        .disabled(self.job.is_some())
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.prepare_setup_model(
-                                provider,
-                                Some(&prepare_model),
-                                &prepare_root,
-                                cx,
-                            );
-                        })),
+                })
+            {
+                let plan = course2md::models::install_plan(
+                    &current_model,
+                    &model_root,
+                    &self.linked_model_dirs(),
                 );
+                let dl_label = if plan.total_download_bytes > 0 {
+                    course2md::tr!(
+                        "下载模型（约 {}）",
+                        crate::activity::bytes(plan.total_download_bytes)
+                    )
+                } else {
+                    course2md::tr!("下载模型").to_owned()
+                };
+                let prepare_model = current_model.clone();
+                let prepare_root = model_root.clone();
+                let details = cx.weak_entity();
+                speech_row_box = speech_row_box
+                    .child(
+                        outline_pill("workbench-quick-download-model")
+                            .icon(icons::download())
+                            .label(dl_label)
+                            .tooltip(course2md::tr!(
+                                "来源：{} · 仅在您确认后下载，绝不自动下载",
+                                plan.source
+                            ))
+                            .disabled(self.job.is_some())
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.prepare_setup_model(
+                                    local_provider,
+                                    Some(&prepare_model),
+                                    &prepare_root,
+                                    cx,
+                                );
+                            })),
+                    )
+                    .child(
+                        quiet("workbench-model-more")
+                            .icon(icons::ellipsis())
+                            .w(CONTROL_HEIGHT)
+                            .px_0()
+                            .accessibility_label(course2md::tr!("模型检查与设置"))
+                            .tooltip(course2md::tr!("关联已有模型文件夹或查看设置"))
+                            .dropdown_menu(move |menu, _, _| {
+                                let link_dir = details.clone();
+                                let recheck = details.clone();
+                                let settings = details.clone();
+                                menu.item(
+                                    PopupMenuItem::new(course2md::tr!("关联已有模型文件夹"))
+                                        .icon(icons::folder_open())
+                                        .on_click(move |_, window, cx| {
+                                            let _ = link_dir.update(cx, |this, cx| {
+                                                this.link_external_model_dir(window, cx)
+                                            });
+                                        }),
+                                )
+                                .item(
+                                    PopupMenuItem::new(course2md::tr!("重新检查模型"))
+                                        .icon(icons::refresh())
+                                        .on_click(move |_, _, cx| {
+                                            let _ = recheck.update(cx, |this, cx| {
+                                                this.refresh_model_diagnostics(cx)
+                                            });
+                                        }),
+                                )
+                                .item(
+                                    PopupMenuItem::new(course2md::tr!("模型设置"))
+                                        .icon(icons::settings())
+                                        .on_click(move |_, window, cx| {
+                                            let _ = settings.update(cx, |this, cx| {
+                                                this.open_settings(window, cx)
+                                            });
+                                        }),
+                                )
+                            }),
+                    );
+            } else {
+                speech_row_box = speech_row_box.child(aux_text(course2md::tr!(
+                    "有字幕直出，无字幕时离线识别"
+                )));
             }
-            row.into_any_element()
-        };
+        }
 
-        // 三枚直接子元素自然流式排布：宽屏单行齐平，窄屏自动折成工整两行且「更多选项」始终靠右
-        h_flex()
+        // 第 3 行：AI 增强（文字校对 / 开头摘要 / AI 学习讲义 直接一键开关，不藏进更多选项！）
+        let study_enabled = self
+            .workspace
+            .as_ref()
+            .and_then(|w| w.state.draft())
+            .is_some_and(|draft| draft.study.enabled);
+        let any_ai = self.task_options.llm || self.task_options.summarize || study_enabled;
+        let ai_service_ready = self.selected_task_service(ServicePurpose::Ai).is_some();
+
+        let ai_row = h_flex()
             .w_full()
             .min_w_0()
-            .pt_3()
-            .border_t_1()
-            .border_color(color(HAIRLINE))
-            .flex_wrap()
             .items_center()
+            .flex_wrap()
             .gap_2()
-            .child(note_mode)
-            .child(speech_chip)
+            .child(
+                filter_chip("workbench-chip-proofread", self.task_options.llm, cx)
+                    .label(course2md::tr!("文字校对"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let next = !this.task_options.llm;
+                        apply_conversion_ai_option(
+                            &mut this.task_options,
+                            ConversionAiOption::Proofread,
+                            next,
+                        );
+                        this.persist_task_options(cx);
+                        this.sync_proofread_editor(window, cx);
+                    })),
+            )
+            .child(
+                filter_chip("workbench-chip-summary", self.task_options.summarize, cx)
+                    .label(course2md::tr!("开头摘要"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let next = !this.task_options.summarize;
+                        apply_conversion_ai_option(
+                            &mut this.task_options,
+                            ConversionAiOption::Summary,
+                            next,
+                        );
+                        this.persist_task_options(cx);
+                        this.sync_proofread_editor(window, cx);
+                    })),
+            )
+            .child(
+                filter_chip("workbench-chip-study", study_enabled, cx)
+                    .label(course2md::tr!("AI 学习讲义"))
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        let current = this
+                            .workspace
+                            .as_ref()
+                            .and_then(|w| w.state.draft())
+                            .is_some_and(|draft| draft.study.enabled);
+                        this.set_study_enabled(!current, window, cx);
+                    })),
+            )
+            .when(any_ai && !ai_service_ready, |row| {
+                row.child(
+                    quiet("workbench-quick-setup-ai")
+                        .icon(icons::settings())
+                        .label(course2md::tr!("设置 AI 服务"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.open_task_service_editor(ServicePurpose::Ai, window, cx);
+                        })),
+                )
+            })
             .child(
                 div().ml_auto().flex_shrink_0().child(
                     nav_action("generation-options", self.generation_options_open, cx)
                         .icon(icons::tune())
                         .label(if self.generation_options_open {
-                            course2md::tr!("收起选项")
+                            course2md::tr!("收起高级")
                         } else {
-                            course2md::tr!("更多选项")
+                            course2md::tr!("高级选项")
                         })
-                        .accessibility_label(course2md::tr!("处理选项"))
+                        .accessibility_label(course2md::tr!("高级选项"))
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.generation_options_open = !this.generation_options_open;
                             cx.notify();
                         })),
                 ),
             )
+            .into_any_element();
+
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .pt_3()
+            .border_t_1()
+            .border_color(color(HAIRLINE))
+            .gap_3()
+            .child(setting_row(course2md::tr!("笔记形式"), note_row))
+            .child(setting_row(
+                course2md::tr!("语音识别"),
+                speech_row_box.into_any_element(),
+            ))
+            .child(setting_row(course2md::tr!("AI 增强"), ai_row))
     }
 
     pub(super) fn subtitle_attention_required(&self) -> bool {
@@ -3340,22 +3641,25 @@ impl Desktop {
                 .then_some((provider, menu_label))
             })
             .collect();
+        // 统一使用 40px 标准控件高度，告别 56px 异形大框
         let selector = control("import-speech-location")
-            .h(rems(56. / 14.))
-            .font_weight(FontWeight::NORMAL)
-            .text_size(TEXT_LEAD)
-            .rounded(RADIUS_SMALL)
+            .outline()
+            .font_weight(FontWeight::MEDIUM)
+            .text_size(TEXT_BODY)
+            .rounded(RADIUS_CONTROL)
             .w_full()
             .min_w_0()
+            .px_3()
             .accessibility_label(course2md::tr!("语音识别方式"))
             .child(div().flex_1().min_w_0().text_left().child(label))
             .child(
                 div()
                     .text_color(color(GRAY))
+                    .text_size(TEXT_AUX)
                     .font_weight(FontWeight::NORMAL)
                     .child(engine),
             )
-            .child(crate::icons::chevron_down().size_4())
+            .child(crate::icons::chevron_down().size_4().text_color(color(GRAY)))
             .dropdown_menu(move |menu, _, _| {
                 providers.iter().fold(menu, |menu, &(provider, label)| {
                     let entity = entity.clone();
@@ -3433,16 +3737,19 @@ impl Desktop {
                     &root,
                     &self.linked_model_dirs(),
                 );
+                // 把体积文案与按钮分开清晰排布，避免出现「未下载（\n约 255.7 MB)」这种孤立左括号断行，
+                // 并把冗长 HuggingFace 原始 URL 转为可读名称（悬停可看完整源地址）
                 let size_hint = if plan.total_download_bytes > 0 {
                     course2md::tr!(
-                        "{} · 未下载（约 {}）",
+                        "{} · 未下载 · 约 {}",
                         course2md::config::model_label(&model),
                         crate::activity::bytes(plan.total_download_bytes)
                     )
                 } else {
-                    course2md::tr!("{} · 待下载", course2md::config::model_label(&model))
+                    course2md::tr!("{} · 未下载", course2md::config::model_label(&model))
                 };
                 view = view
+                    .child(aux_text(size_hint))
                     .child(
                         h_flex()
                             .w_full()
@@ -3451,17 +3758,10 @@ impl Desktop {
                             .flex_wrap()
                             .items_center()
                             .child(
-                                div()
-                                    .flex_1()
-                                    .min_w_0()
-                                    .text_size(TEXT_AUX)
-                                    .text_color(color(GRAY))
-                                    .child(size_hint),
-                            )
-                            .child(
                                 outline_pill("import-prepare-model")
                                     .icon(icons::download())
                                     .label(course2md::tr!("确认下载模型"))
+                                    .tooltip(plan.source.clone())
                                     .disabled(self.job.is_some())
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.prepare_setup_model(
@@ -3514,8 +3814,8 @@ impl Desktop {
                             ),
                     )
                     .child(aux_text(course2md::tr!(
-                        "来源：{} · 仅在您确认后下载，绝不自动下载",
-                        plan.source
+                        "来源：{} · 仅手动确认后下载，绝不自动下载",
+                        Self::friendly_model_source(&plan.source)
                     )))
                     .when(self.job.is_some(), |view| {
                         view.child(aux_text(course2md::tr!("当前任务完成后才能下载模型")))
@@ -4072,21 +4372,23 @@ impl Desktop {
                                             .text_size(TEXT_TITLE)
                                             .line_height(rems(26. / 14.))
                                             .font_weight(FontWeight::SEMIBOLD)
-                                            .child(course2md::tr!("处理选项")),
+                                            .child(course2md::tr!("高级选项")),
                                     )
                                     .child(
                                         quiet("close-generation-options")
                                             .icon(crate::icons::close())
                                             .w(CONTROL_HEIGHT)
                                             .px_0()
-                                            .accessibility_label(course2md::tr!("收起处理选项"))
+                                            .accessibility_label(course2md::tr!("收起高级"))
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.generation_options_open = false;
                                                 cx.notify();
                                             })),
                                     ),
                             )
-                            .child(aux_text(course2md::tr!("仅对本次生效"))),
+                            .child(aux_text(course2md::tr!(
+                                "文字来源覆盖、硬件引擎、AI 提示词与导出格式（仅对本次生效）"
+                            ))),
                     )
                     .child(self.import_text_mode_options(window, cx))
                     .child(div().h(px(1.)).bg(color(HAIRLINE)))
@@ -4169,7 +4471,7 @@ impl Desktop {
                                 .text_center()
                                 .whitespace_normal()
                                 .child(course2md::tr!(
-                                    "有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」"
+                                    "有字幕直接提取，无字幕自动用所选语音模型转写 · 硬件引擎、提示词与导出格式见「高级选项」"
                                 )),
                         ),
                 )

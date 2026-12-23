@@ -886,7 +886,12 @@ impl Desktop {
         view
     }
 
-    fn select_local_model(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn select_local_model(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let mut next = self.generation_edit_base();
         next.options.asr_model = Some(id.to_owned());
         next.local_model_draft = None;

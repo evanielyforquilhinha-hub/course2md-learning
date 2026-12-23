@@ -2644,3 +2644,33 @@ Qwen3 模型需要 llama-server。请安装 llama.cpp，或改用 SenseVoice。	
 粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 默认本机整理，无需 API Key	粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 默认本机整理，无需 API Key	Paste a Bilibili / YouTube link or drop a local video · Local by default, no API Key needed	貼上 B站 / YouTube 連結，或直接拖入本機影片 · 預設本機整理，無需 API Key	Bilibili / YouTube リンクを貼るか動画をドロップ · ローカル処理・API キー不要
 有字幕直接提取，无字幕默认用本机 SenseVoice 离线转写；点击「更多选项」可开启 AI 校对与学习讲义	有字幕直接提取，无字幕默认用本机 SenseVoice 离线转写；点击「更多选项」可开启 AI 校对与学习讲义	Uses subtitles when available, or local SenseVoice offline; click More options for AI proofreading & study guides	有字幕直接擷取，無字幕預設使用本機 SenseVoice 離線轉寫；點擊「更多選項」可開啟 AI 校對與學習講義	字幕があれば直接抽出、なければローカル SenseVoice でオフライン文字起こし。「詳細オプション」から AI 校正や学習ガイドも利用可能
 有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」	有字幕自动提取，无字幕本机 SenseVoice 转写 · AI 校对与讲义见「更多选项」	Auto captions or offline SenseVoice · AI proofreading & study guides in More options	有字幕自動擷取，無字幕本機 SenseVoice 轉寫 · AI 校對與講義見「更多選項」	字幕自動抽出・オフライン SenseVoice 対応 · AI 校正と学習ガイドは「詳細オプション」へ
+Hugging Face 官方仓库	Hugging Face 官方仓库	Official Hugging Face repository	Hugging Face 官方倉庫	Hugging Face 公式リポジトリ
+GitHub 官方发布源	GitHub 官方发布源	Official GitHub release	GitHub 官方發布源	GitHub 公式リリース
+官方模型源	官方模型源	Official model source	官方模型源	公式モデル配布元
+SenseVoice（推荐 · 约 255 MB · 本机免 Key）	SenseVoice（推荐 · 约 255 MB · 本机免 Key）	SenseVoice (Recommended · ~255 MB · Local, no API Key)	SenseVoice（推薦 · 約 255 MB · 本機免 Key）	SenseVoice（推奨 · 約 255 MB · ローカル・API キー不要）
+Whisper Small（约 181 MB · 多语种均衡）	Whisper Small（约 181 MB · 多语种均衡）	Whisper Small (~181 MB · Balanced multilingual)	Whisper Small（約 181 MB · 多語種均衡）	Whisper Small（約 181 MB · 多言語バランス型）
+Whisper Base（约 57 MB · 最省空间）	Whisper Base（约 57 MB · 最省空间）	Whisper Base (~57 MB · Smallest footprint)	Whisper Base（約 57 MB · 最省空間）	Whisper Base（約 57 MB · 最小サイズ）
+Qwen3 1.7B（约 2.4 GB · 支持 GPU/CPU）	Qwen3 1.7B（约 2.4 GB · 支持 GPU/CPU）	Qwen3 1.7B (~2.4 GB · GPU/CPU accelerated)	Qwen3 1.7B（約 2.4 GB · 支援 GPU/CPU）	Qwen3 1.7B（約 2.4 GB · GPU/CPU 対応）
+跳过截图，更快更省空间	跳过截图，更快更省空间	Skip screenshots for faster, lighter output	略過截圖，更快更省空間	スクリーンショットを省いて高速・軽量に保存
+推荐 · 保留 PPT 关键帧截图与逐字稿	推荐 · 保留 PPT 关键帧截图与逐字稿	Recommended · Keep slide screenshots & transcript	推薦 · 保留 PPT 關鍵影格截圖與逐字稿	推奨 · スライド画像と文字起こしを両方保存
+在线语音接口（需 API Key）	在线语音接口（需 API Key）	Online Speech API (API Key required)	線上語音介面（需 API Key）	オンライン音声 API（要 API キー）
+SenseVoice（推荐）	SenseVoice（推荐）	SenseVoice (Recommended)	SenseVoice（推薦）	SenseVoice（推奨）
+在线语音接口（需自备 API Key）	在线语音接口（需自备 API Key）	Online Speech API (bring your own API Key)	線上語音介面（需自備 API Key）	オンライン音声 API（要 API キー）
+配置接口	配置接口	Configure API	設定介面	API を設定
+切回 SenseVoice（推荐）	切回 SenseVoice（推荐）	Switch to SenseVoice (Recommended)	切回 SenseVoice（推薦）	SenseVoice（推奨）に戻す
+已配置	已配置	Configured	已設定	設定済み
+改用 SenseVoice（推荐）	改用 SenseVoice（推荐）	Use SenseVoice (Recommended)	改用 SenseVoice（推薦）	SenseVoice（推奨）を使う
+正在下载…	正在下载…	Downloading…	正在下載…	ダウンロード中…
+下载模型（约 {}）	下载模型（约 {}）	Download model (~{})	下載模型（約 {}）	モデルをダウンロード（約 {}）
+关联已有模型文件夹或查看设置	关联已有模型文件夹或查看设置	Link existing model folder or open settings	關聯已有模型資料夾或檢視設定	既存のモデルフォルダを連携または設定を開く
+有字幕直出，无字幕时离线识别	有字幕直出，无字幕时离线识别	Subtitles used first; offline ASR when absent	有字幕直出，無字幕時離線辨識	字幕があれば直接使用、なければオフライン認識
+文字校对	文字校对	Proofread	文字校對	文字校正
+开头摘要	开头摘要	Summary	開頭摘要	冒頭サマリー
+收起高级	收起高级	Hide advanced	收合進階	詳細を閉じる
+高级选项	高级选项	Advanced	進階選項	詳細オプション
+AI 增强	AI 增强	AI Enhance	AI 增強	AI 強化
+{} · 未下载 · 约 {}	{} · 未下载 · 约 {}	{} · Not downloaded · ~{}	{} · 未下載 · 約 {}	{} · 未ダウンロード · 約 {}
+{} · 未下载	{} · 未下载	{} · Not downloaded	{} · 未下載	{} · 未ダウンロード
+来源：{} · 仅手动确认后下载，绝不自动下载	来源：{} · 仅手动确认后下载，绝不自动下载	Source: {} · Downloads only after confirmation	來源：{} · 僅手動確認後下載，絕不自動下載	配布元：{} · 手動確認後にのみダウンロード
+文字来源覆盖、硬件引擎、AI 提示词与导出格式（仅对本次生效）	文字来源覆盖、硬件引擎、AI 提示词与导出格式（仅对本次生效）	Source override, hardware engine, AI prompts & exports (this task only)	文字來源覆寫、硬體引擎、AI 提示詞與匯出格式（僅對本次生效）	文字ソース指定・ハードウェア・AI プロンプト・出力形式（今回のみ適用）
+有字幕直接提取，无字幕自动用所选语音模型转写 · 硬件引擎、提示词与导出格式见「高级选项」	有字幕直接提取，无字幕自动用所选语音模型转写 · 硬件引擎、提示词与导出格式见「高级选项」	Extracts captions or transcribes with selected model · Engine, prompts & exports in Advanced	有字幕直接擷取，無字幕自動使用所選語音模型轉寫 · 硬體引擎、提示詞與匯出格式見「進階選項」	字幕を直接抽出、字幕なし時は選択モデルで文字起こし · エンジン・プロンプト・出力形式は「詳細オプション」へ

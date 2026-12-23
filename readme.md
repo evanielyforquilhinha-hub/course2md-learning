@@ -12,7 +12,7 @@ Course2MD Learning · Video to Notes & AI Study Guides
 
 ### 1. 完整桌面预览版（推荐：B站 / YouTube / 本地无字幕语音识别 / AI 讲义）
 
-**[Windows x64 下载桌面版 ZIP（v2.0.0-rc.15）](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/v2.0.0-rc.15/course2md-desktop-windows-AMD64.zip)**　 · 　[查看全部版本与 SHA256SUMS](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/tag/v2.0.0-rc.15)
+**[Windows x64 下载桌面版 ZIP（v2.0.0-rc.16）](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/v2.0.0-rc.16/course2md-desktop-windows-AMD64.zip)**　 · 　[查看全部版本与 SHA256SUMS](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/tag/v2.0.0-rc.16)
 
 解压后双击 `course2md-desktop.exe` 即可直接进入「添加课程」界面，**无需登录、无需 API Key、不会自动下载大模型**。无字幕视频默认推荐本机轻量 **SenseVoice**（约 255 MB，CPU 即可流畅运行），仅在你确认后按需下载。程序未签名，如遇 Windows SmartScreen 拦截点「更多信息 → 仍要运行」；需系统已安装 FFmpeg。
 
