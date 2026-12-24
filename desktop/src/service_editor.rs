@@ -4,6 +4,153 @@ use course2md::execution::Component;
 
 use super::service_form::{ai_service_billing_hint, ai_service_route_label};
 
+/// 常见在线语音与 AI 服务的一键预填模板：帮新手省去手抄接口地址与模型 ID 的麻烦，并附带官方获取 Key 直链。
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct ServicePreset {
+    #[cfg_attr(not(test), allow(dead_code))]
+    pub(crate) id: &'static str,
+    pub(crate) label: &'static str,
+    pub(crate) service_name: &'static str,
+    pub(crate) protocol: ServiceProtocol,
+    pub(crate) address: &'static str,
+    pub(crate) model: &'static str,
+    pub(crate) key_url: &'static str,
+    pub(crate) host_hint: &'static str,
+}
+
+impl ServicePreset {
+    pub(crate) fn to_draft(self) -> ServiceDraft {
+        let mut draft = ServiceDraft::new(self.protocol.purpose());
+        draft.name = self.service_name.into();
+        draft.protocol = self.protocol;
+        draft.address = self.address.into();
+        draft.model = self.model.into();
+        draft.authentication = if self.protocol.keyless() {
+            Authentication::None
+        } else {
+            Authentication::ApiKey
+        };
+        draft
+    }
+}
+
+pub(crate) const SPEECH_PRESETS: &[ServicePreset] = &[
+    ServicePreset {
+        id: "siliconflow-speech",
+        label: "硅基流动（免费）",
+        service_name: "SiliconFlow SenseVoice",
+        protocol: ServiceProtocol::SpeechTranscriptions,
+        address: "https://api.siliconflow.cn/v1",
+        model: "FunAudioLLM/SenseVoiceSmall",
+        key_url: "https://cloud.siliconflow.cn/account/ak",
+        host_hint: "siliconflow",
+    },
+    ServicePreset {
+        id: "groq-speech",
+        label: "Groq Whisper",
+        service_name: "Groq Whisper v3",
+        protocol: ServiceProtocol::SpeechTranscriptions,
+        address: "https://api.groq.com/openai/v1",
+        model: "whisper-large-v3-turbo",
+        key_url: "https://console.groq.com/keys",
+        host_hint: "groq.com",
+    },
+    ServicePreset {
+        id: "openai-speech",
+        label: "OpenAI",
+        service_name: "OpenAI Whisper",
+        protocol: ServiceProtocol::SpeechTranscriptions,
+        address: "https://api.openai.com/v1",
+        model: "whisper-1",
+        key_url: "https://platform.openai.com/api-keys",
+        host_hint: "openai.com",
+    },
+];
+
+pub(crate) const AI_PRESETS: &[ServicePreset] = &[
+    ServicePreset {
+        id: "deepseek-ai",
+        label: "DeepSeek",
+        service_name: "DeepSeek",
+        protocol: ServiceProtocol::AiChat,
+        address: "https://api.deepseek.com/v1",
+        model: "deepseek-chat",
+        key_url: "https://platform.deepseek.com/api_keys",
+        host_hint: "deepseek.com",
+    },
+    ServicePreset {
+        id: "siliconflow-ai",
+        label: "硅基流动",
+        service_name: "SiliconFlow Qwen",
+        protocol: ServiceProtocol::AiChat,
+        address: "https://api.siliconflow.cn/v1",
+        model: "Qwen/Qwen2.5-72B-Instruct",
+        key_url: "https://cloud.siliconflow.cn/account/ak",
+        host_hint: "siliconflow",
+    },
+    ServicePreset {
+        id: "dashscope-ai",
+        label: "通义千问",
+        service_name: "通义千问（百炼）",
+        protocol: ServiceProtocol::AiChat,
+        address: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+        model: "qwen-plus",
+        key_url: "https://bailian.console.aliyun.com/",
+        host_hint: "dashscope.aliyuncs.com",
+    },
+    ServicePreset {
+        id: "openai-ai",
+        label: "OpenAI",
+        service_name: "OpenAI",
+        protocol: ServiceProtocol::AiChat,
+        address: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        key_url: "https://platform.openai.com/api-keys",
+        host_hint: "openai.com",
+    },
+    ServicePreset {
+        id: "ollama-ai",
+        label: "本机 Ollama（免 Key）",
+        service_name: "本机 Ollama",
+        protocol: ServiceProtocol::OllamaChat,
+        address: preferences::OLLAMA_DEFAULT_ADDRESS,
+        model: "",
+        key_url: "",
+        host_hint: "127.0.0.1:11434",
+    },
+    ServicePreset {
+        id: "workbuddy-ai",
+        label: "WorkBuddy（本机登录）",
+        service_name: "WorkBuddy",
+        protocol: ServiceProtocol::WorkbuddyCli,
+        address: course2md::workbuddy::ADDRESS,
+        model: "",
+        key_url: "",
+        host_hint: "workbuddy",
+    },
+];
+
+pub(crate) fn service_presets_for(purpose: ServicePurpose) -> &'static [ServicePreset] {
+    match purpose {
+        ServicePurpose::Speech => SPEECH_PRESETS,
+        ServicePurpose::Ai => AI_PRESETS,
+    }
+}
+
+/// 根据当前接口地址匹配官方 API Key 控制台入口，便于用户在编辑器里一键打开官网获取密钥。
+pub(crate) fn service_preset_key_url(
+    purpose: ServicePurpose,
+    address: &str,
+) -> Option<&'static ServicePreset> {
+    let lower = address.trim().to_ascii_lowercase();
+    if lower.is_empty() {
+        return None;
+    }
+    service_presets_for(purpose)
+        .iter()
+        .find(|preset| !preset.key_url.is_empty() && lower.contains(preset.host_hint))
+}
+
 impl Desktop {
     /// Connecting an account does not invent a model or replace the AI default.
     /// The existing editor lets the person choose an account-listed model and Save.
@@ -556,6 +703,69 @@ impl Desktop {
         }
     }
 
+    pub(crate) fn open_task_service_editor_with_preset(
+        &mut self,
+        preset: &'static ServicePreset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.save_current_draft(cx) {
+            return;
+        }
+        let Some(target) = self
+            .workspace
+            .as_ref()
+            .and_then(|w| w.state.draft())
+            .map(|d| d.id.clone())
+        else {
+            return;
+        };
+        let draft = preset.to_draft();
+        let focus_field = if draft.protocol.keyless() {
+            FormField::Model
+        } else {
+            FormField::Key
+        };
+        if self.open_service_draft(draft, Some(target), None, window, cx) {
+            self.focus_service_field(focus_field, window, cx);
+        }
+    }
+
+    fn apply_service_preset_in_editor(
+        &mut self,
+        preset: &'static ServicePreset,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(editor) = &mut self.settings_ui.editor else {
+            return;
+        };
+        let mut next = preset.to_draft();
+        // 保留当前草稿 ID 与版本关系，防止替换已编辑条目时丢失上下文
+        next.id = editor.form.draft.id.clone();
+        next.service_id = editor.form.draft.service_id.clone();
+        next.based_on = editor.form.draft.based_on.clone();
+        editor.form.load(next, window, cx);
+        editor.evidence = None;
+        editor.saved_configuration = None;
+        editor.save_failed = false;
+        editor.status = Some(if preset.protocol.keyless() {
+            course2md::tr!("已一键填好 {} 配置，可直接测试或保存", preset.service_name)
+        } else {
+            course2md::tr!(
+                "已一键填好 {} 地址与模型，粘贴 API Key 后点保存即可",
+                preset.service_name
+            )
+        });
+        let focus = if preset.protocol.keyless() {
+            FormField::Model
+        } else {
+            FormField::Key
+        };
+        editor.form.focus(focus, window, cx);
+        cx.notify();
+    }
+
     pub(crate) fn open_task_service_editor(
         &mut self,
         purpose: ServicePurpose,
@@ -839,6 +1049,51 @@ impl Desktop {
             .pt_1()
             .pb_3();
         use crate::settings_ui::{SettingsGroup, setting_surface};
+        // 常用服务一键预填卡：新手无需手抄接口地址和模型 ID，一键带出官方参数与获取 Key 入口
+        if editor.repair_task.is_none() && !awaiting_binding {
+            let presets = service_presets_for(protocol.purpose());
+            let current_address = editor.form.value(FormField::Address, cx);
+            let mut chips = h_flex().w_full().min_w_0().flex_wrap().gap_2();
+            for (index, preset) in presets.iter().enumerate() {
+                let active = preset.protocol == protocol
+                    && !preset.host_hint.is_empty()
+                    && (current_address
+                        .to_ascii_lowercase()
+                        .contains(preset.host_hint)
+                        || (preset.protocol == ServiceProtocol::WorkbuddyCli
+                            && protocol == ServiceProtocol::WorkbuddyCli));
+                chips = chips.child(
+                    filter_chip(("service-preset", index), active, cx)
+                        .label(course2md::tr!(preset.label))
+                        .on_click(cx.listener(move |this, _, window, cx| {
+                            this.apply_service_preset_in_editor(preset, window, cx);
+                        })),
+                );
+            }
+            let preset_group =
+                SettingsGroup::new("service-presets-heading", course2md::tr!("常用服务一键预填"))
+                    .child(
+                        setting_surface()
+                            .child(chips)
+                            .child(
+                                text(
+                                    "service-presets-hint",
+                                    if protocol.purpose() == ServicePurpose::Speech {
+                                        course2md::tr!(
+                                            "点选服务商即可自动填入接口地址与推荐语音模型，只需粘贴 API Key"
+                                        )
+                                    } else {
+                                        course2md::tr!(
+                                            "点选服务商即可自动填入接口地址与推荐模型；本机 Ollama 和 WorkBuddy 免 API Key"
+                                        )
+                                    },
+                                )
+                                .text_size(TEXT_SETTINGS_AUX)
+                                .text_color(color(GRAY)),
+                            ),
+                    );
+            view = view.child(preset_group);
+        }
         // 连接字段与其他设置页同一组卡片：每个字段一项，项间内缩分隔线
         let mut connection =
             SettingsGroup::new("service-connection-heading", course2md::tr!("连接信息"))
@@ -913,7 +1168,43 @@ impl Desktop {
                     .service_key_visibility(FormOwner::Editor, "toggle-service-key", cx)
                     .settings_text()
                     .into_any_element();
-                let mut key = setting_surface().child(self.service_field(
+                let current_address = editor.form.value(FormField::Address, cx);
+                let mut key = setting_surface();
+                if let Some(matched) = service_preset_key_url(protocol.purpose(), &current_address)
+                {
+                    let portal_url = matched.key_url;
+                    key = key.child(
+                        h_flex()
+                            .w_full()
+                            .min_w_0()
+                            .items_center()
+                            .justify_between()
+                            .flex_wrap()
+                            .gap_2()
+                            .child(
+                                text(
+                                    "service-key-portal-hint",
+                                    course2md::tr!("还没有密钥？点击右侧直达官方控制台创建："),
+                                )
+                                .text_size(TEXT_SETTINGS_AUX)
+                                .text_color(color(GRAY)),
+                            )
+                            .child(
+                                outline_pill("service-open-key-portal")
+                                    .settings_text()
+                                    .icon(icons::external_link())
+                                    .label(course2md::tr!(
+                                        "去 {} 官网获取 API Key",
+                                        matched.service_name
+                                    ))
+                                    .tooltip(portal_url)
+                                    .on_click(cx.listener(move |_, _, _, cx| {
+                                        cx.open_url(portal_url);
+                                    })),
+                            ),
+                    );
+                }
+                key = key.child(self.service_field(
                     FormField::Key,
                     "API Key",
                     Some(visibility),
@@ -1647,6 +1938,9 @@ impl Desktop {
             cx.notify();
             return;
         }
+        let published_id = version.id.clone();
+        let published_model = version.config.model.clone();
+        let published_purpose = version.config.protocol.purpose();
         if let Some(target) = target {
             let binding = self
                 .workspace
@@ -1668,6 +1962,15 @@ impl Desktop {
                             ServicePurpose::Ai => {
                                 draft.ai_service = selected;
                                 draft.ai_model = None;
+                                // 若用户已顺手开启「AI 学习讲义」但尚未绑定服务，保存后立刻无缝绑定，无需二次手动选
+                                if draft.study.enabled
+                                    && draft.study.service.as_deref().is_none_or(str::is_empty)
+                                {
+                                    draft.study.service = Some(version.id.clone());
+                                    if draft.study.model.as_deref().is_none_or(str::is_empty) {
+                                        draft.study.model = Some(version.config.model.clone());
+                                    }
+                                }
                             }
                         };
                         Ok(())
@@ -1697,6 +2000,24 @@ impl Desktop {
             return;
         }
         self.refresh_dispatch_controls(cx);
+        if published_purpose == ServicePurpose::Ai {
+            // 同步工作台 AI 校对与学习讲义的模型输入框，保证保存后立刻生效无延迟
+            self.sync_proofread_editor(window, cx);
+            if self
+                .workspace
+                .as_ref()
+                .and_then(|w| w.state.draft())
+                .is_some_and(|d| {
+                    d.study.enabled && d.study.service.as_deref() == Some(published_id.as_str())
+                })
+            {
+                self.study_import.loading = true;
+                self.study_import.model.update(cx, |input, cx| {
+                    input.set_value(published_model.clone(), window, cx)
+                });
+                self.study_import.loading = false;
+            }
+        }
         self.set_settings_feedback(
             PreferenceGroup::Services,
             if self.preferences.is_pending(PreferenceGroup::Services) {
@@ -2004,5 +2325,35 @@ impl Desktop {
         }
         self.sync_proofread_activity(cx);
         cx.notify();
+    }
+}
+
+#[cfg(test)]
+mod preset_tests {
+    use super::{AI_PRESETS, SPEECH_PRESETS, service_preset_key_url};
+    use crate::preferences::Authentication;
+
+    #[test]
+    fn service_presets_populate_valid_drafts_and_official_key_portals() {
+        for preset in SPEECH_PRESETS.iter().chain(AI_PRESETS.iter()) {
+            let draft = preset.to_draft();
+            assert_eq!(draft.name, preset.service_name);
+            assert_eq!(draft.protocol, preset.protocol);
+            assert_eq!(draft.address, preset.address);
+            assert_eq!(draft.model, preset.model);
+            if preset.protocol.keyless() {
+                assert_eq!(draft.authentication, Authentication::None);
+            } else {
+                assert_eq!(draft.authentication, Authentication::ApiKey);
+                assert!(
+                    preset.key_url.starts_with("https://"),
+                    "{} 应提供官方 HTTPS 获取 Key 入口",
+                    preset.id
+                );
+                let matched = service_preset_key_url(preset.protocol.purpose(), preset.address)
+                    .expect("需 Key 模板应能反查官网控制台直链");
+                assert_eq!(matched.key_url, preset.key_url);
+            }
+        }
     }
 }

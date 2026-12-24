@@ -178,24 +178,45 @@ impl Desktop {
             .border_color(color(HAIRLINE))
             .child(
                 h_flex()
-                    .min_h(px(48.))
+                    .min_h(px(52.))
                     .flex_shrink_0()
                     .items_center()
-                    .gap_2()
-                    .px_2()
+                    .gap_2p5()
+                    .px_1p5()
                     .child(
-                        icons::book_open()
-                            .size(rems(20. / 14.))
+                        div()
+                            .size(px(30.))
                             .flex_shrink_0()
-                            .text_color(color(ACCENT)),
+                            .rounded(RADIUS_CONTROL)
+                            .bg(color(ACCENT))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .shadow_xs()
+                            .child(
+                                icons::book_open()
+                                    .size(rems(16. / 14.))
+                                    .text_color(color(ON_PRIMARY)),
+                            ),
                     )
                     .when(!compact, |view| {
                         view.child(
-                            div()
-                                .text_size(rems(16. / 14.))
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(color(INK))
-                                .child("Course2MD"),
+                            v_flex()
+                                .min_w_0()
+                                .gap(px(1.))
+                                .child(
+                                    div()
+                                        .text_size(rems(15. / 14.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(color(INK))
+                                        .child("Course2MD"),
+                                )
+                                .child(
+                                    div()
+                                        .text_size(rems(11. / 14.))
+                                        .text_color(color(FAINT))
+                                        .child(course2md::tr!("网课笔记工坊")),
+                                ),
                         )
                     }),
             )

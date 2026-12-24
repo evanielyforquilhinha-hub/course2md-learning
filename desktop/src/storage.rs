@@ -286,6 +286,7 @@ pub fn save_journal(path: &Path, journal: &Journal) -> Result<()> {
 }
 
 fn sync_directory(path: &Path) -> Result<()> {
+    let _ = path;
     #[cfg(unix)]
     std::fs::File::open(path)?.sync_all()?;
     Ok(())

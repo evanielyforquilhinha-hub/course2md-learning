@@ -2674,3 +2674,70 @@ AI 增强	AI 增强	AI Enhance	AI 增強	AI 強化
 来源：{} · 仅手动确认后下载，绝不自动下载	来源：{} · 仅手动确认后下载，绝不自动下载	Source: {} · Downloads only after confirmation	來源：{} · 僅手動確認後下載，絕不自動下載	配布元：{} · 手動確認後にのみダウンロード
 文字来源覆盖、硬件引擎、AI 提示词与导出格式（仅对本次生效）	文字来源覆盖、硬件引擎、AI 提示词与导出格式（仅对本次生效）	Source override, hardware engine, AI prompts & exports (this task only)	文字來源覆寫、硬體引擎、AI 提示詞與匯出格式（僅對本次生效）	文字ソース指定・ハードウェア・AI プロンプト・出力形式（今回のみ適用）
 有字幕直接提取，无字幕自动用所选语音模型转写 · 硬件引擎、提示词与导出格式见「高级选项」	有字幕直接提取，无字幕自动用所选语音模型转写 · 硬件引擎、提示词与导出格式见「高级选项」	Extracts captions or transcribes with selected model · Engine, prompts & exports in Advanced	有字幕直接擷取，無字幕自動使用所選語音模型轉寫 · 硬體引擎、提示詞與匯出格式見「進階選項」	字幕を直接抽出、字幕なし時は選択モデルで文字起こし · エンジン・プロンプト・出力形式は「詳細オプション」へ
+请将这节课程整理为【考前速记提纲】学习讲义：\n1. 先用 3-5 条核心结论概括整节课必考主线；\n2. 按知识模块提炼关键概念、核心公式/定理、推导要点与对比表格；\n3. 单独标注老师强调的【高频考点】与【常见易错点】；\n4. 结合关键帧截图说明板书或图表含义，语言精炼、重点加粗，便于考前 10 分钟快速复习。	请将这节课程整理为【考前速记提纲】学习讲义：\n1. 先用 3-5 条核心结论概括整节课必考主线；\n2. 按知识模块提炼关键概念、核心公式/定理、推导要点与对比表格；\n3. 单独标注老师强调的【高频考点】与【常见易错点】；\n4. 结合关键帧截图说明板书或图表含义，语言精炼、重点加粗，便于考前 10 分钟快速复习。	Organize this lecture into an Exam Quick-Review Study Guide:\n1. Summarize the core exam themes in 3-5 key takeaways;\n2. Extract key concepts, formulas/theorems, derivations, and comparison tables by topic;\n3. Highlight High-Frequency Exam Points and Common Pitfalls mentioned by the instructor;\n4. Reference slide/board screenshots concisely with bold highlights for a 10-minute pre-exam review.	請將這節課程整理為【考前速記提綱】學習講義：\n1. 先用 3-5 條核心結論概括整節課必考主線；\n2. 按知識模組提煉關鍵概念、核心公式/定理、推導要點與對比表格；\n3. 單獨標註老師強調的【高頻考點】與【常見易錯點】；\n4. 結合關鍵影格截圖說明板書或圖表含義，語言精煉、重點加粗，便於考前 10 分鐘快速複習。	この講義を【試験直前まとめ】学習ガイドとして整理してください：\n1. 最初に3〜5つの要点で講義全体の重要テーマを要約する；\n2. トピックごとに重要概念・公式/定理・導出手順・比較表をまとめる；\n3. 講師が強調した【頻出ポイント】と【よくある間違い】を明示する；\n4. スライドや板書のスクリーンショットを参照しつつ簡潔・太字で整理し、試験前10分で復習できるようにする。
+请用【费曼通俗讲解】风格将这节课程写成零基础也能读懂的学习讲义：\n1. 先讲清楚“这节课要解决什么实际问题”；\n2. 遇到抽象概念或公式时，用生活化类比配合分步拆解讲透直觉，再给严谨定义；\n3. 结合关键帧截图逐步解释画面里的推导或代码；\n4. 文末附 3 道带简要答案的自测思考题，帮助检验是否真正学懂。	请用【费曼通俗讲解】风格将这节课程写成零基础也能读懂的学习讲义：\n1. 先讲清楚“这节课要解决什么实际问题”；\n2. 遇到抽象概念或公式时，用生活化类比配合分步拆解讲透直觉，再给严谨定义；\n3. 结合关键帧截图逐步解释画面里的推导或代码；\n4. 文末附 3 道带简要答案的自测思考题，帮助检验是否真正学懂。	Write a beginner-friendly Feynman-style Study Guide for this lecture:\n1. Start by explaining what real problem this lecture solves;\n2. Use everyday analogies and step-by-step intuition before formal definitions or formulas;\n3. Walk through derivations or code shown in keyframe screenshots step by step;\n4. End with 3 self-check questions with brief answers to verify understanding.	請用【費曼通俗講解】風格將這節課程寫成零基礎也能讀懂的學習講義：\n1. 先講清楚「這節課要解決什麼實際問題」；\n2. 遇到抽象概念或公式時，用生活化類比配合分步拆解講透直覺，再給嚴謹定義；\n3. 結合關鍵影格截圖逐步解釋畫面裡的推導或程式碼；\n4. 文末附 3 道帶簡要答案的自測思考題，幫助檢驗是否真正學懂。	初心者にもわかる【ファインマン式わかりやすい解説】の学習ガイドを作成してください：\n1. まず「この講義がどんな実課題を解決するのか」を明確にする；\n2. 抽象的な概念や公式は日常の例えと段階的な直感解説から入り、その後に厳密な定義を示す；\n3. スクリーンショット内の数式導出やコードを順を追って説明する；\n4. 末尾に簡潔な解答付きの確認問題を3問付け、理解度を確認できるようにする。
+图文笔记（推荐）	图文笔记（推荐）	Illustrated Notes (Recommended)	圖文筆記（推薦）	図解ノート（推奨）
+保留 PPT 与板书关键帧截图，搭配逐字稿最直观	保留 PPT 与板书关键帧截图，搭配逐字稿最直观	Keeps slide & board keyframes alongside transcript	保留簡報與板書關鍵影格截圖，搭配逐字稿最直觀	スライドや板書のキーフレーム画像と文字起こしを並べて記録
+纯文字笔记	纯文字笔记	Text-Only Notes	純文字筆記	テキストのみノート
+跳过画面截图，有字幕免下视频，最快最省空间	跳过画面截图，有字幕免下视频，最快最省空间	Skips frames; no video download if captions exist	略過畫面截圖，有字幕免下影片，最快最省空間	画像を省略。字幕があれば動画ダウンロード不要で最速・省容量
+在线已配置	在线已配置	Cloud ready	線上已設定	クラウド設定済み
+待配置接口	待配置接口	Setup needed	待設定介面	API 要設定
+本机已就绪	本机已就绪	Local ready	本機已就緒	ローカル準備完了
+当前设备不可用	当前设备不可用	Device unavailable	目前裝置不可用	このデバイスでは利用不可
+按需下载	按需下载	On demand	按需下載	必要時に取得
+在线 · {}	在线 · {}	Cloud · {}	線上 · {}	クラウド · {}
+在线语音接口（不下载模型 · 需 API Key）	在线语音接口（不下载模型 · 需 API Key）	Cloud Speech API (No download · API Key)	線上語音介面（不下載模型 · 需 API Key）	クラウド音声 API（ダウンロード不要・API Key 必要）
+SenseVoice（推荐 · 本机免 Key）	SenseVoice（推荐 · 本机免 Key）	SenseVoice (Recommended · Local)	SenseVoice（推薦 · 本機免 Key）	SenseVoice（推奨・ローカル無料）
+当前模型：{} · 无字幕时将音频发往此接口转写	当前模型：{} · 无字幕时将音频发往此接口转写	Model: {} · Audio is sent here when no captions exist	目前模型：{} · 無字幕時將音訊送往此介面轉寫	モデル：{} · 字幕がない場合に音声を送信して文字起こしします
+更换或编辑接口	更换或编辑接口	Edit or switch API	更換或編輯介面	API を変更・編集
+切回本机 SenseVoice	切回本机 SenseVoice	Switch to local SenseVoice	切回本機 SenseVoice	ローカル SenseVoice に戻す
+不想下载本机模型？点选常用接口一键预填，内含官网获取 API Key 直链：	不想下载本机模型？点选常用接口一键预填，内含官网获取 API Key 直链：	Prefer no local download? Pick a preset below (includes official API key link):	不想下載本機模型？點選常用介面一鍵預填，內含官網取得 API Key 直連：	モデルをダウンロードしたくない場合は、下のプリセットから 1 クリック設定（公式キー取得リンク付き）：
+自定义接口	自定义接口	Custom API	自訂介面	カスタム API
+本机离线免 Key · 有字幕直接提取，无字幕自动本地转写	本机离线免 Key · 有字幕直接提取，无字幕自动本地转写	Offline & free · Uses captions first, local ASR if missing	本機離線免 Key · 有字幕直接擷取，無字幕自動本機轉寫	オフライン無料 · 字幕を優先し、なければ自動でローカル認識
+正在下载所选语音模型，完成后自动就绪；期间仍可整理带字幕课程	正在下载所选语音模型，完成后自动就绪；期间仍可整理带字幕课程	Downloading speech model; courses with captions can still run now	正在下載所選語音模型，完成後自動就緒；期間仍可整理帶字幕課程	音声モデルをダウンロード中。字幕付き動画はこの間も整理できます
+关联已有文件夹	关联已有文件夹	Link existing folder	關聯已有資料夾	既存フォルダを連携
+重新检查模型或打开设置	重新检查模型或打开设置	Recheck models or open settings	重新檢查模型或開啟設定	モデルを再確認または設定を開く
+来源：{} · 仅手动确认后下载；有字幕课程免下载	来源：{} · 仅手动确认后下载；有字幕课程免下载	Source: {} · Manual download only; skipped if captions exist	來源：{} · 僅手動確認後下載；有字幕課程免下載	配布元：{} · 手動確認後のみ取得。字幕付き動画では不要
+有字幕直接提取，无字幕时按上方模型离线识别	有字幕直接提取，无字幕时按上方模型离线识别	Uses captions first; falls back to selected local model	有字幕直接擷取，無字幕時按上方模型離線辨識	字幕を直接抽出、字幕なし時は上のモデルでオフライン認識
+无字幕语音转写	无字幕语音转写	Speech Transcription (No Captions)	無字幕語音轉寫	字幕なし時の音声文字起こし
+已连接 · {}	已连接 · {}	Connected · {}	已連線 · {}	接続済み · {}
+待配置 AI 服务	待配置 AI 服务	AI setup needed	待設定 AI 服務	AI 要設定
+按需开启	按需开启	Optional	按需開啟	任意で有効化
+不开也能生成完整图文笔记；点亮上方开关可自动校对错别字、写摘要或生成保姆级学习讲义	不开也能生成完整图文笔记；点亮上方开关可自动校对错别字、写摘要或生成保姆级学习讲义	Works offline without AI; toggle above to proofread, summarize, or craft study guides	不開也能生成完整圖文筆記；點亮上方開關可自動校對錯別字、寫摘要或生成保姆級學習講義	AI なしでも図解ノートを作成可能。上のスイッチで校正・要約・学習ガイドを追加できます
+当前模型：{}（{}）	当前模型：{}（{}）	Model: {} ({})	目前模型：{}（{}）	モデル：{}（{}）
+更换服务	更换服务	Change service	更換服務	サービス変更
+标准讲义	标准讲义	Standard Guide	標準講義	標準ガイド
+考前速记提纲	考前速记提纲	Exam Cram Outline	考前速記提綱	試験直前まとめ
+费曼通俗讲解	费曼通俗讲解	Feynman Intuitive	費曼通俗講解	ファインマン式解説
+收起提示词	收起提示词	Hide prompt	收合提示詞	プロンプトを閉じる
+自定义提示词	自定义提示词	Edit prompt	自訂提示詞	プロンプト編集
+学习讲义风格（本次生效）	学习讲义风格（本次生效）	Study guide style (this task)	學習講義風格（本次生效）	学習ガイドスタイル（今回のみ）
+选一个常用 AI 服务一键预填（含官网获取 Key 直链），保存后自动用于生成学习讲义：	选一个常用 AI 服务一键预填（含官网获取 Key 直链），保存后自动用于生成学习讲义：	Pick an AI preset below (with official API key link); saving automatically enables study guides:	選一個常用 AI 服務一鍵預填（含官網取得 Key 直連），儲存後自動用於生成學習講義：	下の AI プリセットから 1 クリック設定（公式キー取得リンク付き）。保存後すぐに学習ガイドへ適用されます：
+选一个常用 AI 服务一键预填（含官网获取 Key 直链），保存后立刻生效：	选一个常用 AI 服务一键预填（含官网获取 Key 直链），保存后立刻生效：	Pick an AI preset below (with official API key link) to start right away:	選一個常用 AI 服務一鍵預填（含官網取得 Key 直連），儲存後立刻生效：	下の AI プリセットから 1 クリック設定（公式キー取得リンク付き）。保存後すぐ使えます：
+自定义兼容接口	自定义兼容接口	Custom OpenAI-compatible API	自訂相容介面	カスタム互換 API
+AI 整理与学习讲义	AI 整理与学习讲义	AI Polish & Study Guide	AI 整理與學習講義	AI 整理・学習ガイド
+在线语音接口	在线语音接口	Cloud Speech API	線上語音介面	クラウド音声 API
+免费离线 · 字幕优先 · 绝不自动下载	免费离线 · 字幕优先 · 绝不自动下载	Free Offline · Captions First · No Auto-Downloads	免費離線 · 字幕優先 · 絕不自動下載	無料オフライン · 字幕優先 · 自動ダウンロードなし
+粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 顺手选好下方方式即可开始	粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 顺手选好下方方式即可开始	Paste a Bilibili / YouTube URL or drop a local video · Pick your options below to begin	貼上 B站 / YouTube 連結，或直接拖入本機影片 · 順手選好下方方式即可開始	Bilibili / YouTube の URL を貼るかローカル動画をドロップ · 下で形式を選んで開始
+有字幕直接提取，无字幕自动按上方所选方式转写	有字幕直接提取，无字幕自动按上方所选方式转写	Extracts captions automatically; uses selected speech route when absent	有字幕直接擷取，無字幕自動按上方所選方式轉寫	字幕があれば直接抽出、なければ上の音声方式で自動文字起こし
+已一键填好 {} 配置，可直接测试或保存	已一键填好 {} 配置，可直接测试或保存	Pre-filled {} config — ready to test or save	已一鍵填好 {} 設定，可直接測試或儲存	{} の設定を自動入力しました。そのままテストまたは保存できます
+已一键填好 {} 地址与模型，粘贴 API Key 后点保存即可	已一键填好 {} 地址与模型，粘贴 API Key 后点保存即可	Pre-filled {} endpoint & model — paste your API Key and save	已一鍵填好 {} 位址與模型，貼上 API Key 後點儲存即可	{} の URL とモデルを自動入力しました。API Key を貼って保存してください
+常用服务一键预填	常用服务一键预填	Quick Service Presets	常用服務一鍵預填	定番サービス 1 クリック入力
+点选服务商即可自动填入接口地址与推荐语音模型，只需粘贴 API Key	点选服务商即可自动填入接口地址与推荐语音模型，只需粘贴 API Key	Click a provider to auto-fill endpoint and speech model — just paste your API Key	點選服務商即可自動填入介面位址與推薦語音模型，只需貼上 API Key	サービスを選ぶとエンドポイントと推奨音声モデルが自動入力されます（API Key のみ入力）
+点选服务商即可自动填入接口地址与推荐模型；本机 Ollama 和 WorkBuddy 免 API Key	点选服务商即可自动填入接口地址与推荐模型；本机 Ollama 和 WorkBuddy 免 API Key	Click a provider to auto-fill endpoint and model; local Ollama & WorkBuddy need no API Key	點選服務商即可自動填入介面位址與推薦模型；本機 Ollama 與 WorkBuddy 免 API Key	サービスを選ぶとエンドポイントと推奨モデルが自動入力されます（ローカル Ollama・WorkBuddy はキー不要）
+去 {} 官网获取 API Key	去 {} 官网获取 API Key	Get {} API Key	去 {} 官網取得 API Key	{} 公式サイトで API Key を取得
+网课笔记工坊	网课笔记工坊	Course Note Studio	網課筆記工坊	講義ノート工房
+硅基流动（免费额度）	硅基流动（免费额度）	SiliconFlow (Free Tier)	矽基流動（免費額度）	SiliconFlow（無料枠あり）
+Groq（极速 Whisper）	Groq（极速 Whisper）	Groq (Fast Whisper)	Groq（極速 Whisper）	Groq（高速 Whisper）
+OpenAI Whisper	OpenAI Whisper	OpenAI Whisper	OpenAI Whisper	OpenAI Whisper
+DeepSeek	DeepSeek	DeepSeek	DeepSeek	DeepSeek
+硅基流动	硅基流动	SiliconFlow	矽基流動	SiliconFlow
+通义千问	通义千问	Qwen (DashScope)	通義千問	Qwen（DashScope）
+OpenAI	OpenAI	OpenAI	OpenAI	OpenAI
+本机 Ollama（免 Key）	本机 Ollama（免 Key）	Local Ollama (No Key)	本機 Ollama（免 Key）	ローカル Ollama（キー不要）
+WorkBuddy（本机登录）	WorkBuddy（本机登录）	WorkBuddy (Local Login)	WorkBuddy（本機登入）	WorkBuddy（ローカルログイン）
+请结合课程逐字稿与关键帧截图，生成结构清晰、重点突出的学习讲义：先给出本节核心目标与知识脉络，再按章节分步讲解原理、公式与示例，最后总结易错点与复习清单。	请结合课程逐字稿与关键帧截图，生成结构清晰、重点突出的学习讲义：先给出本节核心目标与知识脉络，再按章节分步讲解原理、公式与示例，最后总结易错点与复习清单。	Create a clear, structured study guide from the transcript and keyframe screenshots: start with core objectives and an outline, walk through concepts, formulas, and examples step by step, and finish with common pitfalls and a review checklist.	請結合課程逐字稿與關鍵影格截圖，生成結構清晰、重點突出的學習講義：先給出本節核心目標與知識脈絡，再按章節分步講解原理、公式與範例，最後總結易錯點與複習清單。	文字起こしとキーフレーム画像を踏まえ、構成が明確な学習ガイドを作成してください。最初に学習目標と全体像を示し、章ごとに原理・公式・例題を段階的に解説し、最後に注意点と復習チェックリストをまとめてください。
+在线语音接口（免下载）	在线语音接口（免下载）	Cloud Speech API (No download)	線上語音介面（免下載）	クラウド音声 API（ダウンロード不要）
+硅基流动（免费）	硅基流动（免费）	SiliconFlow (Free)	矽基流動（免費）	SiliconFlow（無料枠）
+Groq Whisper	Groq Whisper	Groq Whisper	Groq Whisper	Groq Whisper
+还没有密钥？点击右侧直达官方控制台创建：	还没有密钥？点击右侧直达官方控制台创建：	No API key yet? Open the official console to create one:	還沒有金鑰？點擊右側直達官方主控台建立：	API キーをお持ちでない場合は右の公式コンソールから作成できます：

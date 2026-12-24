@@ -7,16 +7,17 @@ use gpui::{prelude::*, *};
 use gpui_component::{Sizable, h_flex, v_flex};
 use std::time::Duration;
 
-pub const ENTER_MS: u64 = 180;
-/// Value changes and state entrances share the overlay show/dismiss range.
-pub const VALUE_MS: u64 = 180;
-pub const SELECTION_MS: u64 = 180;
-pub const PALETTE_MS: u64 = 240;
+pub const ENTER_MS: u64 = 200;
+/// 状态切换与数值过渡使用一致的干脆时长。
+pub const VALUE_MS: u64 = 220;
+pub const SELECTION_MS: u64 = 220;
+pub const PALETTE_MS: u64 = 260;
 const SPINNER_TURN_MS: u64 = 1000;
 const INDETERMINATE_SWEEP_MS: u64 = 1400;
 
+/// 四次缓出（ease-out-quart）：起步瞬间响应、末尾如丝滑停，避免粘滞或呆板感。
 pub fn ease_out(t: f32) -> f32 {
-    1. - (1. - t.clamp(0., 1.)).powi(3)
+    1. - (1. - t.clamp(0., 1.)).powi(4)
 }
 
 /// IDs belong to a logical state, not a frame or a progress value.
@@ -51,7 +52,32 @@ pub fn state_enter<E: IntoElement + Styled + 'static>(
         move |view, t| {
             #[cfg(feature = "performance")]
             crate::performance::record_motion(trace_id.clone(), 1., t);
-            view.relative().top(px(4. * (1. - t))).opacity(t)
+            view.relative().top(px(6. * (1. - t))).opacity(t)
+        },
+    )
+    .into_any_element()
+}
+
+/// 编排式微错峰入场：用于工作台多块主卡片的轻柔浮现（仅 0/40/80ms 错峰，遵循减弱动态偏好）。
+pub fn stagger_enter<E: IntoElement + Styled + 'static>(
+    id: impl Into<ElementId>,
+    index: usize,
+    view: E,
+) -> AnyElement {
+    let delay_ms = (index.min(4) as u64) * 40;
+    let total_ms = ENTER_MS + delay_ms;
+    let delay_ratio = delay_ms as f32 / total_ms as f32;
+    view.with_animation(
+        id,
+        Animation::new(Duration::from_millis(total_ms)).with_max_fps(60.),
+        move |view, raw_t| {
+            let local = if raw_t <= delay_ratio {
+                0.
+            } else {
+                ((raw_t - delay_ratio) / (1. - delay_ratio)).clamp(0., 1.)
+            };
+            let t = ease_out(local);
+            view.relative().top(px(6. * (1. - t))).opacity(t)
         },
     )
     .into_any_element()
@@ -122,7 +148,7 @@ pub fn value(id: impl Into<ElementId>, target: f32, window: &mut Window, cx: &mu
     value
 }
 
-/// Selection starts and ends at rest; no overshoot or abrupt launch.
+/// 选态过渡改为干脆的 ease-out-quart：点击瞬间跟手，告别慢起步的粘滞感。
 pub fn selection_value(
     id: impl Into<ElementId>,
     target: f32,
@@ -135,8 +161,7 @@ pub fn selection_value(
     let amount = gpui_base::transition(
         id,
         target,
-        gpui_base::Transition::new(Duration::from_millis(SELECTION_MS))
-            .ease(|t| t * t * (3. - 2. * t)),
+        gpui_base::Transition::new(Duration::from_millis(SELECTION_MS)).ease(ease_out),
         window,
         cx,
     );

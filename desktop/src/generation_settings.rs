@@ -900,4 +900,32 @@ impl Desktop {
                 .update(cx, |input, cx| input.set_value(id.to_owned(), window, cx));
         }
     }
+
+    /// 工作台下拉菜单切换到任意本机模型：
+    /// 彻底修复「先选了在线语音接口后，再点回 4 个本机模型无效」的缺陷——
+    /// `commit_generation` 内部的 `refresh_preference_defaults` 会从旧草稿回填 `task_options`，
+    /// 因此必须在提交生成偏好后显式清除本次草稿的 `AsrProvider::Api` 并落盘，同时触发本机模型检查。
+    pub(crate) fn select_workbench_local_model(
+        &mut self,
+        id: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let mut next = self.generation_edit_base();
+        if next.options.provider == Some(AsrProvider::Api) {
+            next.options.provider = None;
+        }
+        next.options.asr_model = Some(id.to_owned());
+        next.local_model_draft = None;
+        if self.commit_generation(next, cx) {
+            self.settings_ui.inputs[&EditField::LocalModel]
+                .update(cx, |input, cx| input.set_value(id.to_owned(), window, cx));
+        }
+        if self.task_options.uses_cloud_provider() {
+            self.task_options.provider = None;
+        }
+        self.persist_task_options(cx);
+        let (provider, model, root) = self.import_model_request();
+        self.ensure_model_diagnostic(provider, Some(&model), &root, cx);
+    }
 }

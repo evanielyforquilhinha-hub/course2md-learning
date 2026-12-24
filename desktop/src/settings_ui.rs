@@ -5,7 +5,7 @@ mod generation_settings;
 #[path = "model_diagnostics.rs"]
 pub(crate) mod model_diagnostics;
 #[path = "service_editor.rs"]
-mod service_editor;
+pub(crate) mod service_editor;
 #[path = "service_form.rs"]
 pub(crate) mod service_form;
 use crate::credentials::Secret;
@@ -1139,7 +1139,7 @@ impl Desktop {
                     .h_auto()
                     .min_h(CONTROL_HEIGHT)
                     .rounded(RADIUS_NAV)
-                    .px(rems(14. / 14.))
+                    .px(rems(1.))
                     .py(rems(8. / 14.))
                     .bg(gpui::transparent_black())
                     .when(selected, |tab| tab.bg(color(SURFACE)).shadow(shadow_card()))

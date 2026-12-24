@@ -261,6 +261,17 @@ pub(crate) fn standard_study_prompt() -> anyhow::Result<String> {
     standard_prompt_from_script(&configured_tool()?.script)
 }
 
+/// 工作台与设置页读取默认学习讲义提示词：优先使用随包标准模板，独立运行时优雅回退内置高质量提示词，
+/// 避免用户点亮「AI 学习讲义」开关时因未找到外部脚本而静默无响应。
+pub(crate) fn default_study_prompt_for_ui() -> String {
+    standard_study_prompt().unwrap_or_else(|_| {
+        course2md::tr!(
+            "请结合课程逐字稿与关键帧截图，生成结构清晰、重点突出的学习讲义：先给出本节核心目标与知识脉络，再按章节分步讲解原理、公式与示例，最后总结易错点与复习清单。"
+        )
+        .to_owned()
+    })
+}
+
 pub(crate) fn study_tool_ready() -> anyhow::Result<()> {
     let _ = standard_study_prompt()?;
     Ok(())

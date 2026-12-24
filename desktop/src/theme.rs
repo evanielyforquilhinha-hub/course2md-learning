@@ -299,13 +299,19 @@ pub fn page_heading(
 fn shadow_color(alpha: f32) -> gpui::Hsla {
     gpui::hsla(0., 0., 0., alpha)
 }
-/// Resting cards rely on surface tone; a faint shadow separates nearby layers.
+/// 双层物理卡片阴影：近距微轮廓 + 柔和环境漫射，让主卡片在纸面画布上自然轻浮。
 pub fn shadow_card() -> Vec<gpui::BoxShadow> {
-    vec![gpui::BoxShadow::new(px(0.), px(2.), shadow_color(0.03)).blur_radius(px(12.))]
+    vec![
+        gpui::BoxShadow::new(px(0.), px(1.), shadow_color(0.045)).blur_radius(px(2.)),
+        gpui::BoxShadow::new(px(0.), px(10.), shadow_color(0.05)).blur_radius(px(28.)),
+    ]
 }
-/// Overlays carry more elevation than content while retaining a soft edge.
+/// 悬浮弹层与下拉菜单使用更清晰的双层景深阴影。
 pub fn shadow_popover() -> Vec<gpui::BoxShadow> {
-    vec![gpui::BoxShadow::new(px(0.), px(8.), shadow_color(0.12)).blur_radius(px(28.))]
+    vec![
+        gpui::BoxShadow::new(px(0.), px(2.), shadow_color(0.06)).blur_radius(px(6.)),
+        gpui::BoxShadow::new(px(0.), px(12.), shadow_color(0.12)).blur_radius(px(32.)),
+    ]
 }
 
 /// Plain Div text is not exposed by GPUI's native accessibility bridge. Keep labels on
@@ -628,14 +634,14 @@ pub fn selection_card(
         .min_h(px(0.))
         .min_w_0()
         .rounded(RADIUS_CARD)
-        // M3 selection is tonal: the chosen card fills with the secondary
-        // container; the 2px outline is reserved for keyboard focus.
+        // 选中卡使用克制靛蓝外框与极浅容器底色，层次清楚又不喧宾夺主
         .border_2()
-        .border_color(blend(color(CARD_LINE), color(SECONDARY_CONTAINER), amount))
-        .bg(blend(color(SURFACE), color(SECONDARY_CONTAINER), amount))
+        .border_color(blend(color(CARD_LINE), color(ACCENT), amount * 0.72))
+        .bg(blend(color(SURFACE), color(SECONDARY_CONTAINER), amount * 0.7))
+        .shadow(shadow_card())
         .cursor_pointer()
-        .hover(|style| style.shadow_sm())
-        .active(|style| style.opacity(0.9).shadow_none())
+        .hover(|style| style.border_color(blend(color(CONTROL), color(ACCENT), amount * 0.85)))
+        .active(|style| style.opacity(0.92).shadow_none())
         .focus(|style| style.border_color(color(ACCENT)))
 }
 
