@@ -2741,3 +2741,23 @@ WorkBuddy（本机登录）	WorkBuddy（本机登录）	WorkBuddy (Local Login)	
 硅基流动（免费）	硅基流动（免费）	SiliconFlow (Free)	矽基流動（免費）	SiliconFlow（無料枠）
 Groq Whisper	Groq Whisper	Groq Whisper	Groq Whisper	Groq Whisper
 还没有密钥？点击右侧直达官方控制台创建：	还没有密钥？点击右侧直达官方控制台创建：	No API key yet? Open the official console to create one:	還沒有金鑰？點擊右側直達官方主控台建立：	API キーをお持ちでない場合は右の公式コンソールから作成できます：
+跳过截图 · 有字幕免下视频	跳过截图 · 有字幕免下视频	Skips frames · No video download with captions	略過截圖 · 有字幕免下影片	画像省略 · 字幕があれば動画DL不要
+保留 PPT / 板书关键帧截图	保留 PPT / 板书关键帧截图	Keeps slide & board keyframe screenshots	保留簡報 / 板書關鍵影格截圖	スライド・板書のキーフレーム画像を保持
+在线语音接口（待配置）	在线语音接口（待配置）	Cloud Speech API (setup needed)	線上語音介面（待設定）	クラウド音声 API（要設定）
+本机 {}	本机 {}	Local {}	本機 {}	ローカル {}
+图文网页 · Markdown · AI 讲义	图文网页 · Markdown · AI 讲义	Illustrated HTML · Markdown · Study Guide	圖文網頁 · Markdown · AI 講義	図解 HTML・Markdown・AI 学習ガイド
+图文网页 · Markdown	图文网页 · Markdown	Illustrated HTML · Markdown	圖文網頁 · Markdown	図解 HTML・Markdown
+纯文字网页 · Markdown · AI 讲义	纯文字网页 · Markdown · AI 讲义	Text HTML · Markdown · Study Guide	純文字網頁 · Markdown · AI 講義	テキスト HTML・Markdown・AI 学習ガイド
+纯文字网页 · Markdown	纯文字网页 · Markdown	Text HTML · Markdown	純文字網頁 · Markdown	テキスト HTML・Markdown
+第 03 讲 · 课程笔记样张	第 03 讲 · 课程笔记样张	Lecture 03 · Note Preview	第 03 講 · 課程筆記樣張	第 03 回 · 講義ノート見本
+上面看 PPT，下面读讲解	上面看 PPT，下面读讲解	Slides on top, explanation below	上面看簡報，下面讀講解	上にスライド、下に解説
+无图极速纯文字大纲	无图极速纯文字大纲	Fast text-only outline without images	無圖極速純文字大綱	画像なしの高速テキスト構成
+AI 精校	AI 精校	AI Polished	AI 精校	AI 校正済
+课程核心摘要	课程核心摘要	Key Lecture Summary	課程核心摘要	講義の要点サマリー
+实时成稿预览	实时成稿预览	Live Output Preview	即時成稿預覽	リアルタイム仕上がりプレビュー
+图文模式	图文模式	Illustrated	圖文模式	図解モード
+纯文字模式	纯文字模式	Text-Only	純文字模式	テキストのみ
+无字幕转写	无字幕转写	Speech Route	無字幕轉寫	字幕なし認識
+将生成	将生成	Outputs	將生成	出力内容
+新建课程笔记	新建课程笔记	New Course Note	新建課程筆記	新しい講義ノート
+粘贴 B站 / YouTube 链接或拖入本地视频；有字幕优先直出，绝不自动下载大模型	粘贴 B站 / YouTube 链接或拖入本地视频；有字幕优先直出，绝不自动下载大模型	Paste a Bilibili / YouTube URL or drop a local video — uses captions first, never auto-downloads models	貼上 B站 / YouTube 連結或拖入本機影片；有字幕優先直出，絕不自動下載大模型	Bilibili / YouTube の URL を貼るかローカル動画をドロップ。字幕を優先し、モデルを自動ダウンロードしません

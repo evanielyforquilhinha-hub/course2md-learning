@@ -1300,50 +1300,78 @@ impl Desktop {
         }
     }
 
-    /// 第 2 段 · 两张直观视觉模式卡（图文笔记 推荐 / 纯文字笔记），替代枯燥表单行。
-    fn workbench_mode_cards(&self, stacked: bool, window: &mut Window, cx: &mut Context<Self>) -> Div {
-        let illustrated = described_choice(
-            "workbench-mode-illustrated",
-            course2md::tr!("图文笔记（推荐）"),
-            course2md::tr!("保留 PPT 与板书关键帧截图，搭配逐字稿最直观"),
-            icons::grid_view(),
-            !self.task_options.text_only,
-            window,
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.task_options.text_only = false;
-            this.save_current_draft(cx);
-            cx.notify();
-        }));
-        let text_only = described_choice(
-            "workbench-mode-text-only",
-            course2md::tr!("纯文字笔记"),
-            course2md::tr!("跳过画面截图，有字幕免下视频，最快最省空间"),
-            icons::subtitles(),
-            self.task_options.text_only,
-            window,
-            cx,
-        )
-        .on_click(cx.listener(|this, _, _, cx| {
-            this.task_options.text_only = true;
-            this.save_current_draft(cx);
-            cx.notify();
-        }));
-        div()
-            .flex()
-            .when(stacked, |row| row.flex_col())
+    /// 单一连续「笔记配方清单」：
+    /// 彻底摒弃 2×2 四宫格（消除“左上配左下、右上配右下”的格式塔列对齐误导），
+    /// 改为三个清晰正交的水平层级自上而下排布：① 笔记形式 → ② 无字幕语音转写 → ③ AI 整理与学习讲义。
+    fn workbench_recipe_sheet(&self, cx: &mut Context<Self>) -> Div {
+        // 第 1 层：笔记形式（图文笔记 / 纯文字笔记）
+        let note_mode = SingleChoiceGroup::new("workbench-quick-note-mode", course2md::tr!("笔记形式"))
+            .segmented()
+            .options([
+                ("illustrated", course2md::tr!("图文笔记")),
+                ("text_only", course2md::tr!("纯文字笔记")),
+            ])
+            .icon("illustrated", icons::grid_view())
+            .icon("text_only", icons::subtitles())
+            .selected(if self.task_options.text_only {
+                "text_only"
+            } else {
+                "illustrated"
+            })
+            .on_change(cx.listener(|this, value: &SharedString, _, cx| {
+                this.task_options.text_only = value.as_ref() == "text_only";
+                this.save_current_draft(cx);
+                cx.notify();
+            }));
+
+        let section_mode = v_flex()
             .w_full()
             .min_w_0()
-            .gap_3()
-            .items_stretch()
-            .child(div().flex_1().min_w_0().child(illustrated))
-            .child(div().flex_1().min_w_0().child(text_only))
-    }
+            .gap_2()
+            .child(
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_center()
+                    .justify_between()
+                    .flex_wrap()
+                    .gap_2()
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .size(px(20.))
+                                    .rounded_full()
+                                    .bg(color(INSET))
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(GRAY))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child("1"),
+                            )
+                            .child(
+                                div()
+                                    .text_size(TEXT_BODY)
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(INK))
+                                    .child(course2md::tr!("笔记形式")),
+                            ),
+                    )
+                    .child(
+                        aux_text(if self.task_options.text_only {
+                            course2md::tr!("跳过截图 · 有字幕免下视频")
+                        } else {
+                            course2md::tr!("推荐 · 保留 PPT 关键帧截图与逐字稿")
+                        }),
+                    ),
+            )
+            .child(note_mode);
 
-    /// 第 3 段左卡 · 无字幕语音转写卡：
-    /// 全宽模型/通道下拉菜单（彻底修复在线→本机切换无效 Bug），并在卡片内自然承接下载或在线一键预填，绝不右缘裁切。
-    fn workbench_speech_card(&self, cx: &mut Context<Self>) -> Div {
+        // 第 2 层：无字幕语音转写（独立维度，图文与纯文字模式通用）
         let cloud = self.task_options.uses_cloud_provider();
         let (local_provider, current_model, model_root) = self.import_model_request();
         let selected_cloud = self.selected_task_service(ServicePurpose::Speech);
@@ -1365,7 +1393,7 @@ impl Desktop {
                     })
                 })
         });
-        let status_badge = if cloud {
+        let speech_badge = if cloud {
             if selected_cloud.is_some() {
                 badge(BadgeKind::Success).child(course2md::tr!("在线已配置"))
             } else {
@@ -1458,51 +1486,52 @@ impl Desktop {
                 menu
             });
 
-        let mut body = v_flex().w_full().min_w_0().gap_2p5();
+        let mut speech_detail = v_flex().w_full().min_w_0().gap_2();
         if cloud {
             if let Some(service) = selected_cloud {
-                body = body
-                    .child(
-                        aux_text(course2md::tr!(
+                speech_detail = speech_detail.child(
+                    h_flex()
+                        .w_full()
+                        .min_w_0()
+                        .items_center()
+                        .justify_between()
+                        .flex_wrap()
+                        .gap_2()
+                        .child(aux_text(course2md::tr!(
                             "当前模型：{} · 无字幕时将音频发往此接口转写",
                             service.config.model
-                        ))
-                        .whitespace_normal(),
-                    )
-                    .child(
-                        h_flex()
-                            .w_full()
-                            .min_w_0()
-                            .flex_wrap()
-                            .gap_2()
-                            .items_center()
-                            .child(
-                                outline_pill("workbench-edit-speech-service")
-                                    .icon(icons::settings())
-                                    .label(course2md::tr!("更换或编辑接口"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.open_task_service_editor(
-                                            ServicePurpose::Speech,
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            )
-                            .child(
-                                quiet("workbench-switch-local-speech")
-                                    .icon(icons::computer())
-                                    .label(course2md::tr!("切回本机 SenseVoice"))
-                                    .on_click(cx.listener(|this, _, window, cx| {
-                                        this.select_workbench_local_model(
-                                            course2md::config::SENSEVOICE_MODEL,
-                                            window,
-                                            cx,
-                                        );
-                                    })),
-                            ),
-                    );
+                        )))
+                        .child(
+                            h_flex()
+                                .items_center()
+                                .gap_1()
+                                .child(
+                                    quiet("workbench-edit-speech-service")
+                                        .icon(icons::settings())
+                                        .label(course2md::tr!("更换或编辑接口"))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.open_task_service_editor(
+                                                ServicePurpose::Speech,
+                                                window,
+                                                cx,
+                                            );
+                                        })),
+                                )
+                                .child(
+                                    quiet("workbench-switch-local-speech")
+                                        .icon(icons::computer())
+                                        .label(course2md::tr!("切回本机 SenseVoice"))
+                                        .on_click(cx.listener(|this, _, window, cx| {
+                                            this.select_workbench_local_model(
+                                                course2md::config::SENSEVOICE_MODEL,
+                                                window,
+                                                cx,
+                                            );
+                                        })),
+                                ),
+                        ),
+                );
             } else {
-                // 不想下载模型？直接在卡片内提供 3 个常用在线语音一键预填入口（附官方获取 Key 直链）
                 let mut preset_chips = h_flex().w_full().min_w_0().flex_wrap().gap_1p5();
                 for (index, preset) in crate::settings_ui::service_editor::SPEECH_PRESETS
                     .iter()
@@ -1516,7 +1545,7 @@ impl Desktop {
                             })),
                     );
                 }
-                body = body
+                speech_detail = speech_detail
                     .child(
                         aux_text(course2md::tr!(
                             "不想下载本机模型？点选常用接口一键预填，内含官网获取 API Key 直链："
@@ -1559,14 +1588,14 @@ impl Desktop {
             }
         } else if let Some(snapshot) = local_snapshot {
             if local_ready {
-                body = body.child(
+                speech_detail = speech_detail.child(
                     aux_text(course2md::tr!(
                         "本机离线免 Key · 有字幕直接提取，无字幕自动本地转写"
                     ))
                     .whitespace_normal(),
                 );
             } else if let Some(issue_text) = snapshot.device_issue {
-                body = body
+                speech_detail = speech_detail
                     .child(aux_text(issue_text).whitespace_normal())
                     .when(current_model != course2md::config::SENSEVOICE_MODEL, |box_v| {
                         box_v.child(
@@ -1584,7 +1613,7 @@ impl Desktop {
                         )
                     });
             } else if snapshot.preparing {
-                body = body.child(
+                speech_detail = speech_detail.child(
                     aux_text(course2md::tr!(
                         "正在下载所选语音模型，完成后自动就绪；期间仍可整理带字幕课程"
                     ))
@@ -1614,8 +1643,8 @@ impl Desktop {
                     };
                     let prepare_model = current_model.clone();
                     let prepare_root = model_root.clone();
-                    let details = cx.weak_entity();
-                    body = body
+                    // 精简为「下载模型 + 关联已有文件夹」清爽单行，一屏直达底部 AI 开关
+                    speech_detail = speech_detail
                         .child(
                             h_flex()
                                 .w_full()
@@ -1648,36 +1677,6 @@ impl Desktop {
                                         .on_click(cx.listener(|this, _, window, cx| {
                                             this.link_external_model_dir(window, cx);
                                         })),
-                                )
-                                .child(
-                                    quiet("workbench-model-more")
-                                        .icon(icons::ellipsis())
-                                        .w(CONTROL_HEIGHT)
-                                        .px_0()
-                                        .accessibility_label(course2md::tr!("模型检查与设置"))
-                                        .tooltip(course2md::tr!("重新检查模型或打开设置"))
-                                        .dropdown_menu(move |menu, _, _| {
-                                            let recheck = details.clone();
-                                            let settings = details.clone();
-                                            menu.item(
-                                                PopupMenuItem::new(course2md::tr!("重新检查模型"))
-                                                    .icon(icons::refresh())
-                                                    .on_click(move |_, _, cx| {
-                                                        let _ = recheck.update(cx, |this, cx| {
-                                                            this.refresh_model_diagnostics(cx)
-                                                        });
-                                                    }),
-                                            )
-                                            .item(
-                                                PopupMenuItem::new(course2md::tr!("模型设置"))
-                                                    .icon(icons::settings())
-                                                    .on_click(move |_, window, cx| {
-                                                        let _ = settings.update(cx, |this, cx| {
-                                                            this.open_settings(window, cx)
-                                                        });
-                                                    }),
-                                            )
-                                        }),
                                 ),
                         )
                         .child(
@@ -1688,7 +1687,7 @@ impl Desktop {
                             .whitespace_normal(),
                         );
                 } else {
-                    body = body.child(
+                    speech_detail = speech_detail.child(
                         aux_text(course2md::tr!(
                             "有字幕直接提取，无字幕时按上方模型离线识别"
                         ))
@@ -1698,16 +1697,10 @@ impl Desktop {
             }
         }
 
-        v_flex()
-            .flex_1()
+        let section_speech = v_flex()
+            .w_full()
             .min_w_0()
-            .p(rems(18. / 14.))
-            .gap_3()
-            .rounded(RADIUS_CARD)
-            .bg(color(SURFACE))
-            .border_1()
-            .border_color(color(HAIRLINE))
-            .shadow(shadow_card())
+            .gap_2p5()
             .child(
                 h_flex()
                     .w_full()
@@ -1717,19 +1710,20 @@ impl Desktop {
                     .gap_2()
                     .child(
                         h_flex()
-                            .min_w_0()
                             .items_center()
                             .gap_2()
                             .child(
                                 div()
-                                    .size(px(26.))
-                                    .flex_shrink_0()
-                                    .rounded(RADIUS_SMALL)
+                                    .size(px(20.))
+                                    .rounded_full()
                                     .bg(color(INSET))
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(GRAY))
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(icons::mic().size(px(14.)).text_color(color(INK))),
+                                    .child("2"),
                             )
                             .child(
                                 div()
@@ -1739,15 +1733,12 @@ impl Desktop {
                                     .child(course2md::tr!("无字幕语音转写")),
                             ),
                     )
-                    .child(status_badge),
+                    .child(speech_badge),
             )
             .child(model_picker)
-            .child(body)
-    }
+            .child(speech_detail);
 
-    /// 第 3 段右卡 · AI 整理与学习讲义卡：
-    /// 顺流完成「开开关 → 一键预填 AI 服务 → 选讲义风格 / 改提示词」，不再把 AI 学习讲义藏在设置里！
-    fn workbench_ai_card(&self, cx: &mut Context<Self>) -> Div {
+        // 第 3 层：AI 整理与学习讲义（独立维度，可与图文/纯文字自由组合）
         let study_enabled = self
             .workspace
             .as_ref()
@@ -1759,7 +1750,7 @@ impl Desktop {
             .cloned()
             .or_else(|| self.selected_task_service(ServicePurpose::Ai));
 
-        let status_badge = if let Some(service) = &selected_ai {
+        let ai_badge = if let Some(service) = &selected_ai {
             badge(BadgeKind::Success).child(course2md::tr!("已连接 · {}", service.config.name))
         } else if any_ai {
             badge(BadgeKind::Warning).child(course2md::tr!("待配置 AI 服务"))
@@ -1767,7 +1758,7 @@ impl Desktop {
             badge(BadgeKind::Neutral).child(course2md::tr!("按需开启"))
         };
 
-        let toggles = h_flex()
+        let ai_toggles = h_flex()
             .w_full()
             .min_w_0()
             .items_center()
@@ -1814,16 +1805,16 @@ impl Desktop {
                     })),
             );
 
-        let mut detail = v_flex().w_full().min_w_0().gap_2p5();
+        let mut ai_detail = v_flex().w_full().min_w_0().gap_2();
         if !any_ai {
-            detail = detail.child(
+            ai_detail = ai_detail.child(
                 aux_text(course2md::tr!(
                     "不开也能生成完整图文笔记；点亮上方开关可自动校对错别字、写摘要或生成保姆级学习讲义"
                 ))
                 .whitespace_normal(),
             );
         } else if let Some(service) = selected_ai {
-            detail = detail.child(
+            ai_detail = ai_detail.child(
                 h_flex()
                     .w_full()
                     .min_w_0()
@@ -1857,11 +1848,15 @@ impl Desktop {
                     .items_center()
                     .gap_1p5()
                     .child(
-                        filter_chip("workbench-study-style-standard", active_style == "standard", cx)
-                            .label(course2md::tr!("标准讲义"))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.apply_study_prompt_preset("standard", window, cx);
-                            })),
+                        filter_chip(
+                            "workbench-study-style-standard",
+                            active_style == "standard",
+                            cx,
+                        )
+                        .label(course2md::tr!("标准讲义"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.apply_study_prompt_preset("standard", window, cx);
+                        })),
                     )
                     .child(
                         filter_chip("workbench-study-style-exam", active_style == "exam", cx)
@@ -1871,11 +1866,15 @@ impl Desktop {
                             })),
                     )
                     .child(
-                        filter_chip("workbench-study-style-feynman", active_style == "feynman", cx)
-                            .label(course2md::tr!("费曼通俗讲解"))
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.apply_study_prompt_preset("feynman", window, cx);
-                            })),
+                        filter_chip(
+                            "workbench-study-style-feynman",
+                            active_style == "feynman",
+                            cx,
+                        )
+                        .label(course2md::tr!("费曼通俗讲解"))
+                        .on_click(cx.listener(|this, _, window, cx| {
+                            this.apply_study_prompt_preset("feynman", window, cx);
+                        })),
                     )
                     .child(
                         quiet("workbench-study-edit-prompt")
@@ -1894,15 +1893,12 @@ impl Desktop {
                                 cx.notify();
                             })),
                     );
-                detail = detail
+                ai_detail = ai_detail
                     .child(
                         v_flex()
                             .w_full()
                             .min_w_0()
                             .gap_1p5()
-                            .pt_1()
-                            .border_t_1()
-                            .border_color(color(HAIRLINE))
                             .child(
                                 div()
                                     .text_size(TEXT_AUX)
@@ -1924,7 +1920,6 @@ impl Desktop {
                     ));
             }
         } else {
-            // 开启了文字校对 / 摘要 / 学习讲义但尚未配置 AI 服务：顺手就在这里点一键预填模板！
             let mut ai_chips = h_flex().w_full().min_w_0().flex_wrap().gap_1p5();
             for (index, preset) in crate::settings_ui::service_editor::AI_PRESETS
                 .iter()
@@ -1938,7 +1933,7 @@ impl Desktop {
                         })),
                 );
             }
-            detail = detail
+            ai_detail = ai_detail
                 .child(
                     aux_text(if study_enabled {
                         course2md::tr!(
@@ -1964,19 +1959,13 @@ impl Desktop {
         }
 
         if let Some(error) = &self.study_import.error {
-            detail = detail.child(issue(error.clone()));
+            ai_detail = ai_detail.child(issue(error.clone()));
         }
 
-        v_flex()
-            .flex_1()
+        let section_ai = v_flex()
+            .w_full()
             .min_w_0()
-            .p(rems(18. / 14.))
-            .gap_3()
-            .rounded(RADIUS_CARD)
-            .bg(color(SURFACE))
-            .border_1()
-            .border_color(color(HAIRLINE))
-            .shadow(shadow_card())
+            .gap_2p5()
             .child(
                 h_flex()
                     .w_full()
@@ -1986,23 +1975,20 @@ impl Desktop {
                     .gap_2()
                     .child(
                         h_flex()
-                            .min_w_0()
                             .items_center()
                             .gap_2()
                             .child(
                                 div()
-                                    .size(px(26.))
-                                    .flex_shrink_0()
-                                    .rounded(RADIUS_SMALL)
-                                    .bg(color(SECONDARY_CONTAINER))
+                                    .size(px(20.))
+                                    .rounded_full()
+                                    .bg(color(INSET))
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(GRAY))
                                     .flex()
                                     .items_center()
                                     .justify_center()
-                                    .child(
-                                        icons::sparkles()
-                                            .size(px(14.))
-                                            .text_color(color(ACCENT)),
-                                    ),
+                                    .child("3"),
                             )
                             .child(
                                 div()
@@ -2012,14 +1998,418 @@ impl Desktop {
                                     .child(course2md::tr!("AI 整理与学习讲义")),
                             ),
                     )
-                    .child(status_badge),
+                    .child(ai_badge),
             )
-            .child(toggles)
+            .child(ai_toggles)
             .child(motion::disclosure(
                 "workbench-ai-detail-panel",
                 true,
-                detail,
-            ))
+                ai_detail,
+            ));
+
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .p(rems(16. / 14.))
+            .gap_3()
+            .rounded(RADIUS_HERO)
+            .bg(color(SURFACE))
+            .border_1()
+            .border_color(color(HAIRLINE))
+            .shadow(shadow_card())
+            .child(section_mode)
+            .child(div().w_full().h(px(1.)).bg(color(HAIRLINE)))
+            .child(section_speech)
+            .child(div().w_full().h(px(1.)).bg(color(HAIRLINE)))
+            .child(section_ai)
+    }
+
+    /// 独家 Signature · 实时笔记成稿样张预览卡（Live Note Specimen）：
+    /// 随着左侧「图文/纯文字」、「开头摘要」、「文字校对」、「AI 学习讲义」每一次点击即时联动变形，
+    /// 让用户亲眼看见“选完之后我的课程笔记会长什么样”，把枯燥的配置单变成可视化搭建体验。
+    fn workbench_live_preview(&self, cx: &App) -> Div {
+        let illustrated = !self.task_options.text_only;
+        let proofread = self.task_options.llm;
+        let summary = self.task_options.summarize;
+        let study_enabled = self
+            .workspace
+            .as_ref()
+            .and_then(|w| w.state.draft())
+            .is_some_and(|draft| draft.study.enabled);
+        let study_style_label = match self.current_study_prompt_preset(cx) {
+            "exam" => course2md::tr!("考前速记提纲"),
+            "feynman" => course2md::tr!("费曼通俗讲解"),
+            _ => course2md::tr!("标准讲义"),
+        };
+
+        let speech_summary = if self.task_options.uses_cloud_provider() {
+            if let Some(svc) = self.selected_task_service(ServicePurpose::Speech) {
+                course2md::tr!("在线 · {}", svc.config.name)
+            } else {
+                course2md::tr!("在线语音接口（待配置）").to_owned()
+            }
+        } else {
+            let (_, model, _) = self.import_model_request();
+            course2md::tr!("本机 {}", course2md::config::model_label(&model))
+        };
+
+        let output_summary = match (illustrated, study_enabled) {
+            (true, true) => course2md::tr!("图文网页 · Markdown · AI 讲义"),
+            (true, false) => course2md::tr!("图文网页 · Markdown"),
+            (false, true) => course2md::tr!("纯文字网页 · Markdown · AI 讲义"),
+            (false, false) => course2md::tr!("纯文字网页 · Markdown"),
+        };
+
+        // 模拟正文骨架线条辅助函数（用语义色阶营造书页排版质感）
+        let line = |width: f32, height: f32, alpha: f32| {
+            div()
+                .w(relative(width))
+                .h(px(height))
+                .rounded_full()
+                .bg(blend(color(SURFACE), color(INK), alpha))
+        };
+
+        // 16:9 微缩课堂 PPT / 板书画框（纯原生几何绘制，双主题自适应）
+        let slide_mockup = v_flex()
+            .w_full()
+            .rounded(RADIUS_SMALL)
+            .p_2p5()
+            .gap_2()
+            .bg(blend(color(INSET), color(ACCENT), 0.08))
+            .border_1()
+            .border_color(blend(color(HAIRLINE), color(ACCENT), 0.18))
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .w(relative(0.54))
+                            .h(px(6.))
+                            .rounded_full()
+                            .bg(blend(color(SURFACE), color(INK), 0.35)),
+                    )
+                    .child(
+                        div()
+                            .px_1p5()
+                            .py(px(2.))
+                            .rounded(px(4.))
+                            .bg(color(SURFACE))
+                            .text_size(rems(10. / 14.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(color(ACCENT))
+                            .child("04:12"),
+                    ),
+            )
+            .child(
+                h_flex()
+                    .w_full()
+                    .gap_2()
+                    .items_end()
+                    .child(
+                        v_flex()
+                            .flex_1()
+                            .gap_1p5()
+                            .child(line(0.9, 4., 0.20))
+                            .child(line(0.75, 4., 0.16))
+                            .child(line(0.62, 4., 0.14)),
+                    )
+                    .child(
+                        // 迷你课堂图表意象（三根柱形）
+                        h_flex()
+                            .items_end()
+                            .gap(px(4.))
+                            .px_2()
+                            .py_1p5()
+                            .rounded(px(6.))
+                            .bg(color(SURFACE))
+                            .child(
+                                div()
+                                    .w(px(7.))
+                                    .h(px(14.))
+                                    .rounded(px(2.))
+                                    .bg(blend(color(SURFACE), color(ACCENT), 0.35)),
+                            )
+                            .child(
+                                div()
+                                    .w(px(7.))
+                                    .h(px(24.))
+                                    .rounded(px(2.))
+                                    .bg(blend(color(SURFACE), color(ACCENT), 0.65)),
+                            )
+                            .child(
+                                div()
+                                    .w(px(7.))
+                                    .h(px(19.))
+                                    .rounded(px(2.))
+                                    .bg(color(ACCENT)),
+                            ),
+                    ),
+            );
+
+        // 实时装帧纸面样张
+        let mut page_sheet = v_flex()
+            .w_full()
+            .min_w_0()
+            .p_3p5()
+            .gap_3()
+            .rounded(RADIUS_CARD)
+            .bg(color(SURFACE))
+            .border_1()
+            .border_color(color(HAIRLINE))
+            .shadow(shadow_card())
+            // 模拟课程标题行
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_size(rems(13. / 14.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(color(INK))
+                            .child(course2md::tr!("第 03 讲 · 课程笔记样张")),
+                    )
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .flex_wrap()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .text_color(color(FAINT))
+                                    .child(if illustrated {
+                                        course2md::tr!("上面看 PPT，下面读讲解")
+                                    } else {
+                                        course2md::tr!("无图极速纯文字大纲")
+                                    }),
+                            )
+                            .when(proofread, |row| {
+                                row.child(
+                                    div()
+                                        .px_1p5()
+                                        .py(px(1.))
+                                        .rounded_full()
+                                        .bg(color(SUCCESS_BG))
+                                        .text_size(rems(10. / 14.))
+                                        .font_weight(FontWeight::MEDIUM)
+                                        .text_color(color(SUCCESS))
+                                        .child(course2md::tr!("AI 精校")),
+                                )
+                            }),
+                    ),
+            );
+
+        // 实时模块 A：开头摘要
+        if summary {
+            page_sheet = page_sheet.child(motion::enter(
+                "preview-summary-block",
+                v_flex()
+                    .w_full()
+                    .p_2p5()
+                    .gap_1p5()
+                    .rounded(RADIUS_SMALL)
+                    .bg(color(SECONDARY_CONTAINER))
+                    .border_l_2()
+                    .border_color(color(ACCENT))
+                    .child(
+                        h_flex()
+                            .items_center()
+                            .gap_1()
+                            .child(icons::summarize().size(px(12.)).text_color(color(ACCENT)))
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(color(ON_SECONDARY_CONTAINER))
+                                    .child(course2md::tr!("课程核心摘要")),
+                            ),
+                    )
+                    .child(line(0.92, 4., 0.22))
+                    .child(line(0.74, 4., 0.16)),
+            ));
+        }
+
+        // 实时模块 B：图文 PPT 画面 或 纯文字紧凑流
+        if illustrated {
+            page_sheet = page_sheet
+                .child(motion::enter("preview-slide-block", slide_mockup))
+                .child(
+                    v_flex()
+                        .w_full()
+                        .gap_1p5()
+                        .child(line(0.96, 5., 0.22))
+                        .child(line(0.88, 5., 0.17))
+                        .child(line(0.68, 5., 0.14)),
+                );
+        } else {
+            page_sheet = page_sheet.child(motion::enter(
+                "preview-text-only-block",
+                v_flex()
+                    .w_full()
+                    .gap_2()
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .text_size(rems(10. / 14.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(color(ACCENT))
+                                    .child("00:00 — 04:12"),
+                            )
+                            .child(line(0.95, 5., 0.22))
+                            .child(line(0.86, 5., 0.17))
+                            .child(line(0.70, 5., 0.14)),
+                    )
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .gap_1p5()
+                            .child(
+                                div()
+                                    .text_size(rems(10. / 14.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(color(ACCENT))
+                                    .child("04:12 — 09:40"),
+                            )
+                            .child(line(0.92, 5., 0.22))
+                            .child(line(0.78, 5., 0.16)),
+                    ),
+            ));
+        }
+
+        // 实时模块 C：AI 学习讲义独立章节卡
+        if study_enabled {
+            page_sheet = page_sheet.child(motion::enter(
+                "preview-study-block",
+                v_flex()
+                    .w_full()
+                    .p_2p5()
+                    .gap_1p5()
+                    .rounded(RADIUS_SMALL)
+                    .bg(blend(color(SURFACE), color(ACCENT), 0.06))
+                    .border_1()
+                    .border_color(blend(color(HAIRLINE), color(ACCENT), 0.35))
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_1()
+                            .child(
+                                h_flex()
+                                    .items_center()
+                                    .gap_1()
+                                    .child(icons::sparkles().size(px(12.)).text_color(color(ACCENT)))
+                                    .child(
+                                        div()
+                                            .text_size(rems(11. / 14.))
+                                            .font_weight(FontWeight::SEMIBOLD)
+                                            .text_color(color(INK))
+                                            .child(course2md::tr!("AI 学习讲义")),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(10. / 14.))
+                                    .text_color(color(ACCENT))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(study_style_label),
+                            ),
+                    )
+                    .child(line(0.88, 4., 0.22))
+                    .child(line(0.76, 4., 0.16)),
+            ));
+        }
+
+        // 外层预览容器（轻柔暖底与主创作区形成细腻材质反差）
+        v_flex()
+            .w_full()
+            .min_w_0()
+            .p_4()
+            .gap_3()
+            .rounded(RADIUS_HERO)
+            .bg(color(INSET))
+            .border_1()
+            .border_color(color(HAIRLINE))
+            .child(
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_size(TEXT_AUX)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(color(GRAY))
+                            .child(course2md::tr!("实时成稿预览")),
+                    )
+                    .child(
+                        div()
+                            .text_size(rems(11. / 14.))
+                            .text_color(color(ACCENT))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(if illustrated {
+                                course2md::tr!("图文模式")
+                            } else {
+                                course2md::tr!("纯文字模式")
+                            }),
+                    ),
+            )
+            .child(page_sheet)
+            .child(
+                v_flex()
+                    .w_full()
+                    .gap_1p5()
+                    .pt_1()
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .text_color(color(FAINT))
+                                    .child(course2md::tr!("无字幕转写")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(color(INK))
+                                    .text_ellipsis()
+                                    .child(speech_summary),
+                            ),
+                    )
+                    .child(
+                        h_flex()
+                            .w_full()
+                            .items_center()
+                            .justify_between()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .text_color(color(FAINT))
+                                    .child(course2md::tr!("将生成")),
+                            )
+                            .child(
+                                div()
+                                    .text_size(rems(11. / 14.))
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(color(INK))
+                                    .text_ellipsis()
+                                    .child(output_summary),
+                            ),
+                    ),
+            )
     }
 
     /// 紧凑摘要栏（用于已有视频预览或展开高级选项时的精简输入卡底部，避免喧宾夺主）。
@@ -2131,8 +2521,8 @@ impl Desktop {
                             .gap_2()
                             .items_center()
                             .rounded(RADIUS_SMALL)
-                            .bg(color(SURFACE))
-                            // The enclosing form row carries the field's focus/error ring.
+                            .bg(color(if focused { SURFACE } else { INSET }))
+                            // 输入框未聚焦时微凹（INSET），聚焦后抬升为纯白（SURFACE）+ 靛蓝边框
                             .border_2()
                             .border_color(color(
                                 if validation.is_some() || self.preview_error.is_some() {
@@ -4686,8 +5076,8 @@ impl Desktop {
         let input_stage = v_flex()
             .w_full()
             .min_w_0()
-            .p(rems(20. / 14.))
-            .gap_4()
+            .p(rems(16. / 14.))
+            .gap_3()
             .rounded(RADIUS_HERO)
             .bg(color(SURFACE))
             .border_1()
@@ -4848,107 +5238,104 @@ impl Desktop {
             && !has_linked_task
             && !self.subtitle_attention_required();
         let page = if idle_stage {
-            // 三段式「静谧创作工坊」：顶部输入舞台 → 直观模式双卡 → 语音转写 & AI 讲义双能力卡；
-            // 在 150% DPI 常见笔记本屏宽下即可优雅两列并排、一屏看全；更窄小窗自动单列堆叠 + 内置顺滑滚动。
-            let stacked_cards = column < 540. * scale;
-            let studio = v_flex()
+            // 62:38 非对称「创作台 + 实时成稿样张预览」：
+            // 左侧是一条顺流而下的纸面创作流（输入舱 → ① 笔记形式 → ② 无字幕转写 → ③ AI 与讲义），
+            // 彻底消除 2×2 四宫格导致的“左上配左下、右上配右下”视觉误导；
+            // 右侧是随左侧每一次选择实时变形的「成稿样张预览卡」，一眼看清产出模样。
+            let side_by_side = column >= 600. * scale;
+            let preview_width = if column >= 880. * scale {
+                rems(312. / 14.)
+            } else {
+                rems(236. / 14.)
+            };
+
+            let header = h_flex()
                 .w_full()
-                .max_w(rems(880. / 14.))
                 .min_w_0()
-                .mx_auto()
-                .pt(px(12.))
-                .pb(px(32.))
-                .gap(rems(16. / 14.))
+                .items_end()
+                .justify_between()
+                .gap_3()
                 .child(
                     v_flex()
-                        .w_full()
-                        .items_center()
-                        .gap_2()
+                        .flex_1()
+                        .min_w_0()
+                        .gap_1()
                         .child(
-                            h_flex()
-                                .items_center()
-                                .gap_1p5()
-                                .px_3()
-                                .py_1()
-                                .rounded_full()
-                                .bg(color(SECONDARY_CONTAINER))
-                                .text_color(color(ON_SECONDARY_CONTAINER))
-                                .text_size(TEXT_AUX)
-                                .font_weight(FontWeight::MEDIUM)
-                                .child(icons::sparkles().size(px(13.)).text_color(color(ACCENT)))
-                                .child(course2md::tr!("免费离线 · 字幕优先 · 绝不自动下载")),
-                        )
-                        .child(
-                            accessible_text(
-                                "workbench-title",
-                                course2md::tr!("把网课整理成图文笔记"),
-                            )
-                            .role(Role::Heading)
-                            .text_size(rems(28. / 14.))
-                            .line_height(rems(38. / 14.))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(color(INK))
-                            .text_center(),
+                            accessible_text("workbench-title", course2md::tr!("新建课程笔记"))
+                                .role(Role::Heading)
+                                .text_size(rems(24. / 14.))
+                                .line_height(rems(32. / 14.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(color(INK)),
                         )
                         .child(
                             div()
-                                .text_size(TEXT_BODY)
+                                .text_size(TEXT_AUX)
                                 .text_color(color(GRAY))
-                                .text_center()
                                 .whitespace_normal()
                                 .child(course2md::tr!(
-                                    "粘贴 B站 / YouTube 链接，或直接拖入本地视频 · 顺手选好下方方式即可开始"
+                                    "粘贴 B站 / YouTube 链接或拖入本地视频；有字幕优先直出，绝不自动下载大模型"
                                 )),
                         ),
                 )
+                .child(
+                    div().flex_shrink_0().child(
+                        nav_action("generation-options", self.generation_options_open, cx)
+                            .icon(icons::tune())
+                            .label(course2md::tr!("高级选项"))
+                            .accessibility_label(course2md::tr!("高级选项"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.generation_options_open = !this.generation_options_open;
+                                cx.notify();
+                            })),
+                    ),
+                );
+
+            let left_column = v_flex()
+                .flex_1()
+                .min_w_0()
+                .gap_3()
                 .child(motion::stagger_enter("studio-stage-input", 0, input_stage))
                 .child(motion::stagger_enter(
-                    "studio-stage-mode",
+                    "studio-stage-recipe",
                     1,
-                    self.workbench_mode_cards(stacked_cards, window, cx),
-                ))
-                .child(motion::stagger_enter(
-                    "studio-stage-capabilities",
-                    2,
-                    div()
-                        .flex()
-                        .when(stacked_cards, |row| row.flex_col())
-                        .w_full()
-                        .min_w_0()
-                        .gap_3()
-                        .items_stretch()
-                        .child(self.workbench_speech_card(cx))
-                        .child(self.workbench_ai_card(cx)),
-                ))
-                .child(
-                    h_flex()
-                        .w_full()
-                        .min_w_0()
-                        .items_center()
-                        .justify_between()
-                        .flex_wrap()
-                        .gap_2()
-                        .pt_1()
-                        .child(
-                            div()
-                                .text_size(TEXT_AUX)
-                                .text_color(color(FAINT))
-                                .whitespace_normal()
-                                .child(course2md::tr!(
-                                    "有字幕直接提取，无字幕自动按上方所选方式转写"
-                                )),
-                        )
-                        .child(
-                            nav_action("generation-options", self.generation_options_open, cx)
-                                .icon(icons::tune())
-                                .label(course2md::tr!("高级选项"))
-                                .accessibility_label(course2md::tr!("高级选项"))
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.generation_options_open = !this.generation_options_open;
-                                    cx.notify();
-                                })),
-                        ),
-                );
+                    self.workbench_recipe_sheet(cx),
+                ));
+
+            let right_preview = motion::stagger_enter(
+                "studio-stage-preview",
+                2,
+                self.workbench_live_preview(cx),
+            );
+
+            let body = if side_by_side {
+                h_flex()
+                    .w_full()
+                    .min_w_0()
+                    .items_start()
+                    .gap_4()
+                    .child(left_column)
+                    .child(div().w(preview_width).flex_shrink_0().child(right_preview))
+            } else {
+                v_flex()
+                    .w_full()
+                    .min_w_0()
+                    .gap_3()
+                    .child(left_column)
+                    .child(right_preview)
+            };
+
+            let studio = v_flex()
+                .w_full()
+                .max_w(rems(1080. / 14.))
+                .min_w_0()
+                .mx_auto()
+                .pt(px(12.))
+                .pb(px(28.))
+                .gap_3()
+                .child(header)
+                .child(body);
+
             v_flex()
                 .w_full()
                 .flex_1()
