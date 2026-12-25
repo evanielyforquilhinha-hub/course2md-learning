@@ -189,13 +189,15 @@ impl Desktop {
                             .flex_shrink_0()
                             .rounded(RADIUS_CONTROL)
                             .bg(color(ACCENT))
+                            .border_1()
+                            .border_color(blend(color(ACCENT), color(INK), 0.14))
                             .flex()
                             .items_center()
                             .justify_center()
                             .shadow_xs()
                             .child(
                                 icons::book_open()
-                                    .size(rems(16. / 14.))
+                                    .size(rems(15. / 14.))
                                     .text_color(color(ON_PRIMARY)),
                             ),
                     )

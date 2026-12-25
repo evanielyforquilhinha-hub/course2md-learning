@@ -2761,3 +2761,49 @@ AI 精校	AI 精校	AI Polished	AI 精校	AI 校正済
 将生成	将生成	Outputs	將生成	出力内容
 新建课程笔记	新建课程笔记	New Course Note	新建課程筆記	新しい講義ノート
 粘贴 B站 / YouTube 链接或拖入本地视频；有字幕优先直出，绝不自动下载大模型	粘贴 B站 / YouTube 链接或拖入本地视频；有字幕优先直出，绝不自动下载大模型	Paste a Bilibili / YouTube URL or drop a local video — uses captions first, never auto-downloads models	貼上 B站 / YouTube 連結或拖入本機影片；有字幕優先直出，絕不自動下載大模型	Bilibili / YouTube の URL を貼るかローカル動画をドロップ。字幕を優先し、モデルを自動ダウンロードしません
+
+含 PPT 截图与逐字稿	含 PPT 截图与逐字稿	Slides, board captures & transcript	含簡報截圖與逐字稿	スライド画像と文字起こしを収録
+无图极速 · 免下视频	无图极速 · 免下视频	Text-only · fast, skips video download	無圖極速 · 免下載影片	画像なし高速・動画ダウンロード不要
+适合带板书或 PPT 的课程	适合带板书或 PPT 的课程	Best for lectures with slides or boards	適合帶板書或簡報的課程	板書やスライドがある講義に最適
+适合纯口述或只看文字速览	适合纯口述或只看文字速览	Best for talk-only or quick text review	適合純口述或只看文字速覽	口述中心やテキスト速読に最適
+待连接 AI	待连接 AI	Connect AI	待連接 AI	AI 未接続
+不开也能生成完整图文笔记；点亮上方开关可自动校对错字、提炼摘要或写学习讲义	不开也能生成完整图文笔记；点亮上方开关可自动校对错字、提炼摘要或写学习讲义	Works offline without AI; toggle above to proofread, summarize, or generate a study guide	不開也能產生完整圖文筆記；點亮上方開關可自動校對錯字、提煉摘要或寫學習講義	AI なしでも図解ノートを作成可能。上で校正・要約・学習ガイドを追加できます
+讲义风格与教学提示词	讲义风格与教学提示词	Study Guide Style & Prompt	講義風格與教學提示詞	学習ガイドのスタイルとプロンプト
+编辑提示词	编辑提示词	Edit Prompt	編輯提示詞	プロンプトを編集
+可直接修改上方提示词，生成讲义时按你的要求写；选上方风格可一键替换模板	可直接修改上方提示词，生成讲义时按你的要求写；选上方风格可一键替换模板	Edit the prompt directly for this run, or pick a style preset above to replace it	可直接修改上方提示詞，產生講義時按你的要求寫；選上方風格可一鍵替換範本	上のプロンプトを直接編集できます。スタイルを押すとテンプレートを適用します
+当前 AI 服务：{}（{}）	当前 AI 服务：{}（{}）	Active AI: {} ({})	目前 AI 服務：{}（{}）	使用中の AI：{}（{}）
+连接 AI 后即可自动执行 · 点选常用服务一键预填（含官网取 Key 直链）：	连接 AI 后即可自动执行 · 点选常用服务一键预填（含官网取 Key 直链）：	Connect an AI service to run automatically · pick a preset (includes official API key link):	連接 AI 後即可自動執行 · 點選常用服務一鍵預填（含官網取 Key 直鏈）：	AI を接続すると自動実行されます。よく使うサービスを選んでワンクリック設定：
+文字来源策略	文字来源策略	Transcript Source Policy	文字來源策略	テキスト取得ポリシー
+有字幕直接提取，无字幕自动改用语音转写	有字幕直接提取，无字幕自动改用语音转写	Use subtitles when available, otherwise transcribe speech	有字幕直接提取，無字幕自動改用語音轉寫	字幕があれば取得し、なければ音声認識を使用します
+只提取现成字幕，不触发任何语音识别	只提取现成字幕，不触发任何语音识别	Extract existing subtitles only; never run speech recognition	只提取現成字幕，不觸發任何語音辨識	既存の字幕のみを取得し、音声認識は行いません
+忽略原视频字幕，强制按所选语音模型重新转写	忽略原视频字幕，强制按所选语音模型重新转写	Ignore existing subtitles and transcribe with the selected speech model	忽略原影片字幕，強制按所選語音模型重新轉寫	字幕を無視し、選択した音声モデルで文字起こしします
+高级与导出选项	高级与导出选项	Advanced & Export Options	進階與匯出選項	詳細設定とエクスポート
+仅对本次任务生效 · 不影响全局默认设置	仅对本次任务生效 · 不影响全局默认设置	Applies to this task only · global defaults stay unchanged	僅對本次任務生效 · 不影響全域預設設定	今回のタスクのみに適用されます（全体設定は変更しません）
+自动选择（推荐）	自动选择（推荐）	Auto (Recommended)	自動選擇（推薦）	自動選択（おすすめ）
+Intel NPU	Intel NPU	Intel NPU	Intel NPU	Intel NPU
+本机算力引擎	本机算力引擎	Local Compute Engine	本機算力引擎	ローカル処理エンジン
+把关键帧截图连同文字发给多模态模型，提升公式与专有名词准确度	把关键帧截图连同文字发给多模态模型，提升公式与专有名词准确度	Send keyframe slides with text to a vision-capable model for better formulas and terms	把關鍵影格截圖連同文字傳給多模態模型，提升公式與專有名詞準確度	スライド画像をテキストと一緒に送信し、数式や専門用語の校正精度を高めます
+必考主线 · 高频考点与易错对比表 · 10 分钟速览	必考主线 · 高频考点与易错对比表 · 10 分钟速览	Exam takeaways · high-frequency traps & comparison table · 10-min review	必考主線 · 高頻考點與易錯對比表 · 10 分鐘速覽	頻出ポイント・比較表・10分直前復習用まとめ
+生活类比讲透直觉 · 分步拆解 · 附 3 道自测题	生活类比讲透直觉 · 分步拆解 · 附 3 道自测题	Everyday analogies · step-by-step intuition · 3 self-check questions	生活類比講透直覺 · 分步拆解 · 附 3 道自測題	身近なたとえ・段階的解説・確認問題3問付き
+按你的自定义教学提示词生成	按你的自定义教学提示词生成	Generated using your custom teaching prompt	按你的自訂教學提示詞產生	カスタムプロンプトに従って生成します
+知识框架梳理 · 核心概念精讲 · 关键板书解读	知识框架梳理 · 核心概念精讲 · 关键板书解读	Structured outline · core concepts explained · board walkthrough	知識架構梳理 · 核心概念精講 · 關鍵板書解讀	全体構成・核心概念の解説・板書ポイント整理
+仅提取原视频字幕	仅提取原视频字幕	Subtitles only	僅提取原影片字幕	字幕のみ取得
+图文网页	图文网页	Illustrated HTML	圖文網頁	図解 HTML
+纯文字网页	纯文字网页	Text HTML	純文字網頁	テキスト HTML
+AI 讲义	AI 讲义	AI Study Guide	AI 講義	AI 学習ガイド
+板书 · 局部多项式逼近	板书 · 局部多项式逼近	Board · Local Polynomial Approximation	板書 · 局部多項式逼近	板書・局所多項式近似
+高阶项决定弯曲贴合度	高阶项决定弯曲贴合度	Higher-order terms fit the curve	高階項決定彎曲貼合度	高次項が曲線の当てはまりを決める
+微积分 · 泰勒展开的几何直觉	微积分 · 泰勒展开的几何直觉	Calculus · Geometric Intuition of Taylor Series	微積分 · 泰勒展開的幾何直覺	微積分・テイラー展開の幾何学的直感
+45 分钟 · 关键帧图文对照	45 分钟 · 关键帧图文对照	45 min · Keyframe slides & transcript	45 分鐘 · 關鍵影格圖文對照	45分・スライド画像＋文字起こし
+45 分钟 · 紧凑时间轴大纲	45 分钟 · 紧凑时间轴大纲	45 min · Compact timeline outline	45 分鐘 · 緊湊時間軸大綱	45分・コンパクトなタイムライン構成
+开头核心摘要	开头核心摘要	Opening Summary	開頭核心摘要	冒頭サマリー
+用多项式在局部逼近任意光滑函数，导数阶数越高，曲线贴合越紧密。	用多项式在局部逼近任意光滑函数，导数阶数越高，曲线贴合越紧密。	Approximate any smooth function locally with polynomials—higher derivatives tighten the fit.	用多項式在局部逼近任意光滑函數，導數階數越高，曲線貼合越緊密。	滑らかな関数を局所的に多項式で近似し、高次導関数ほど精度が高まります。
+“先看一阶项，它其实就是切线斜率；再补上二阶曲率，就能贴着曲线拐弯……”	“先看一阶项，它其实就是切线斜率；再补上二阶曲率，就能贴着曲线拐弯……”	"Start with the first-order term—that's the tangent slope; add curvature to follow the bend..."	「先看一階項，它其實就是切線斜率；再補上二階曲率，就能貼著曲線拐彎……」	「まず1次項は接線の傾き。そこに2次の曲率を足すと曲線に沿って曲がります…」
+为什么需要局部多项式逼近	为什么需要局部多项式逼近	Why approximate functions locally?	為什麼需要局部多項式逼近	なぜ局所的な多項式近似が必要か
+复杂函数难手算，换成加减乘方后每一步都直观可控。	复杂函数难手算，换成加减乘方后每一步都直观可控。	Hard functions become simple additions and powers you can compute by hand.	複雜函數難手算，換成加減乘方後每一步都直觀可控。	複雑な関数を加減乗除に置き換えることで手計算でも見通しが立ちます。
+一阶切线与高阶曲率叠加	一阶切线与高阶曲率叠加	Stacking tangent slope and curvature	一階切線與高階曲率疊加	1次の接線と高次の曲率の重ね合わせ
+导数对齐越多阶，误差项收敛越快，附完整逐字稿。	导数对齐越多阶，误差项收敛越快，附完整逐字稿。	Matching more derivatives shrinks the remainder fast, with full transcript attached.	導數對齊越多階，誤差項收斂越快，附完整逐字稿。	より高次の導関数を揃えるほど誤差が速く収束します（全文文字起こし付き）。
+图文版	图文版	Illustrated	圖文版	図解版
+纯文字版	纯文字版	Text-Only	純文字版	テキスト版
+本次产出	本次产出	Outputs	本次產出	出力ファイル
+高级选项 · 已调	高级选项 · 已调	Advanced · Active	進階選項 · 已調	詳細設定・変更あり

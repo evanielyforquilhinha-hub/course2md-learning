@@ -23,15 +23,17 @@
    - **本机免费离线转写**：默认推荐 **SenseVoice**（约 255 MB，普通电脑 CPU 就能跑，中英混说准确），也可选 **Whisper Base / Small** 或 **Qwen3 1.7B**。所有模型只会在你看完大小和来源、手动点确认后才下载，也可以直接关联电脑里已有的模型文件夹。
    - **不想下载本地模型**：直接切到「在线语音接口」，内置 **硅基流动（免费额度）**、**Groq Whisper**、**OpenAI** 一键填好地址和模型，附带官网获取 API Key 入口，粘上密钥就能用。
 3. **所见即所得，配置一步顺下来**
-   工作台左侧按「1 笔记形式 → 2 无字幕语音转写 → 3 AI 整理与学习讲义」从上往下选，右侧会实时画出这份笔记生成后的结构样张（图文 / 纯文字、有没有开头摘要、开没开 AI 精校和学习讲义，一眼就能看到差别）。
-4. **AI 校对、开头摘要、学习讲义按需开关**
+   工作台左侧顺流选择「笔记形式（带实时排版图示）→ 无字幕语音转写 → AI 整理与学习讲义」，右侧会实时画出精装书页成稿样张（图文黑板 / 纯文字时间轴、开头摘要、AI 精校和学习讲义风格，一眼就能看到差别）；需要文字来源策略、算力引擎或导出格式时，点右上角「高级选项」就会在当前页底部直接展开，不再跳转打断。支持「纸墨松绿（Paper）」浅色与「深色书房（Ink）」深色双主题。
+4. **AI 校对、开头摘要、学习讲义按需开关，提示词直接改**
    - 不开 AI 也能直接生成完整的图文笔记或纯文字笔记，全过程留在本机。
-   - 需要 AI 时，内置 **DeepSeek、硅基流动、通义千问、OpenAI、本机 Ollama（免 Key）、WorkBuddy（本机登录）** 一键预填，配置完自动绑定到学习讲义。
-   - 学习讲义支持直接切换 **标准讲义 / 考前速记提纲 / 费曼通俗讲解**，也可以展开修改自己的教学提示词。
+   - 点亮「AI 学习讲义」即可直接在工作台切换 **标准讲义 / 考前速记提纲 / 费曼通俗讲解**，或直接改写教学提示词，所写内容实时同步预览。
+   - 内置 **DeepSeek、硅基流动、通义千问、OpenAI、本机 Ollama（免 Key）、WorkBuddy（本机登录）** 一键预填（含官网获取 Key 直链），保存后自动用于生成学习讲义。
 5. **只想要极简字幕工具，也有 20 KB 单文件版**
    如果你手上已经有 SRT / VTT 字幕文件，不用装任何依赖，下个 20 KB 的离线字幕版在浏览器里就能本地配图出笔记。
 
-![开启文字校对、开头摘要与 AI 学习讲义后的实时成稿预览效果](docs/images/workbench-ai-preview.png)
+![开启 AI 学习讲义后直接在工作台选择风格并编辑教学提示词](docs/images/workbench-ai-preview.png)
+
+![深色书房模式（Ink）下的工作台与实时成稿预览](docs/images/workbench-dark-preview.png)
 
 ## 适合什么人
 
@@ -50,8 +52,8 @@
 
 支持 Bilibili / YouTube 链接、本地视频、无字幕本机/在线语音识别、AI 校对摘要与 AI 学习讲义。
 
-- **[下载 Windows x64 桌面版 ZIP（v2.0.0-rc.18）](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/v2.0.0-rc.18/course2md-desktop-windows-AMD64.zip)**
-- [查看全部平台包（Windows / Linux / macOS CLI）与 SHA256SUMS](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/tag/v2.0.0-rc.18)
+- **[下载 Windows x64 桌面版 ZIP（v2.0.0-rc.19）](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/download/v2.0.0-rc.19/course2md-desktop-windows-AMD64.zip)**
+- [查看全部平台包（Windows / Linux / macOS CLI）与 SHA256SUMS](https://github.com/evanielyforquilhinha-hub/course2md-learning/releases/tag/v2.0.0-rc.19)
 
 下载后把 ZIP **完整解压到一个固定文件夹**，双击 `course2md-desktop.exe` 就能打开。
 首次使用注意两件事：

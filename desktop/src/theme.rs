@@ -78,11 +78,11 @@ fn palette_colors(id: PaletteId) -> [Rgba; COLOR_COUNT] {
         ON_PRIMARY => rgb(p.on_accent),
         // M3 container roles derived from each palette's own accent and text, so
         // every preset keeps its identity (assets/themes/SOURCES.md).
-        SECONDARY_CONTAINER => tint(p.accent, if id.is_dark() { 0.20 } else { 0.11 }),
+        SECONDARY_CONTAINER => tint(p.accent, if id.is_dark() { 0.18 } else { 0.10 }),
         ON_SECONDARY_CONTAINER => blend(
             rgb(p.text),
             rgb(p.accent),
-            if id.is_dark() { 0.30 } else { 0.40 },
+            if id.is_dark() { 0.36 } else { 0.52 },
         ),
         SUCCESS => rgb(p.success),
         SUCCESS_BG => tint(p.success, 0.12),
@@ -299,11 +299,12 @@ pub fn page_heading(
 fn shadow_color(alpha: f32) -> gpui::Hsla {
     gpui::hsla(0., 0., 0., alpha)
 }
-/// 双层物理卡片阴影：近距微轮廓 + 柔和环境漫射，让主卡片在纸面画布上自然轻浮。
+/// 三层精细物理阴影：近距微轮廓 + 轻柔托底 + 纸面环境漫射，让道林纸卡片在石质画布上自然浮起。
 pub fn shadow_card() -> Vec<gpui::BoxShadow> {
     vec![
-        gpui::BoxShadow::new(px(0.), px(1.), shadow_color(0.045)).blur_radius(px(2.)),
-        gpui::BoxShadow::new(px(0.), px(10.), shadow_color(0.05)).blur_radius(px(28.)),
+        gpui::BoxShadow::new(px(0.), px(1.), shadow_color(0.04)).blur_radius(px(2.)),
+        gpui::BoxShadow::new(px(0.), px(4.), shadow_color(0.035)).blur_radius(px(12.)),
+        gpui::BoxShadow::new(px(0.), px(12.), shadow_color(0.045)).blur_radius(px(28.)),
     ]
 }
 /// 悬浮弹层与下拉菜单使用更清晰的双层景深阴影。
@@ -832,7 +833,7 @@ pub fn nav_action(
 }
 
 /// Sidebar destinations align the complete icon/label cluster to one ruler.
-/// Button's built-in label slot is centered, so use one full-width shared row.
+/// 选中项采用浅玉底色配克制松墨微边，层次清楚且不与图标重叠。
 pub fn sidebar_action(
     id: impl Into<gpui::ElementId>,
     label: &'static str,
@@ -848,6 +849,11 @@ pub fn sidebar_action(
         .accessibility_label(label)
         .tooltip(label)
         .when(compact, |button| button.px_0())
+        .when(selected, |button| {
+            button
+                .border_1()
+                .border_color(blend(color(SECONDARY_CONTAINER), color(ACCENT), 0.28))
+        })
         .child(
             gpui_component::h_flex()
                 .w_full()
@@ -863,7 +869,11 @@ pub fn sidebar_action(
                             .whitespace_normal()
                             .text_size(TEXT_BODY)
                             .line_height(rems(22. / 14.))
-                            .font_weight(FontWeight::MEDIUM)
+                            .font_weight(if selected {
+                                FontWeight::SEMIBOLD
+                            } else {
+                                FontWeight::MEDIUM
+                            })
                             .child(label),
                     )
                 }),
@@ -935,7 +945,7 @@ pub fn filter_chip(
         .font_weight(gpui::FontWeight::MEDIUM)
         .border_1()
         .border_color(if selected {
-            color(SECONDARY_CONTAINER)
+            blend(color(SECONDARY_CONTAINER), color(ACCENT), 0.34)
         } else {
             color(HAIRLINE)
         });
